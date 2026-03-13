@@ -42,7 +42,14 @@ export function UserManagementScreen() {
     try {
       await usersCol().doc(uid).set({active: nextActive}, {merge: true});
     } catch (e: any) {
-      Alert.alert('Error', e?.message ?? 'Failed to update user');
+      const message = [
+        e?.code ? `Code: ${e.code}` : '',
+        e?.message ?? '',
+        e?.details ? `Details: ${JSON.stringify(e.details)}` : '',
+      ]
+        .filter(Boolean)
+        .join('\n');
+      Alert.alert('Error', message || 'Failed to update user');
     } finally {
       setBusyId(null);
     }
@@ -53,7 +60,14 @@ export function UserManagementScreen() {
     try {
       await usersCol().doc(uid).set({role}, {merge: true});
     } catch (e: any) {
-      Alert.alert('Error', e?.message ?? 'Failed to update role');
+      const message = [
+        e?.code ? `Code: ${e.code}` : '',
+        e?.message ?? '',
+        e?.details ? `Details: ${JSON.stringify(e.details)}` : '',
+      ]
+        .filter(Boolean)
+        .join('\n');
+      Alert.alert('Error', message || 'Failed to update role');
     } finally {
       setBusyId(null);
     }
@@ -66,7 +80,14 @@ export function UserManagementScreen() {
       await callable({uid});
       Alert.alert('Deleted', `${name} was removed.`);
     } catch (e: any) {
-      Alert.alert('Error', e?.message ?? 'Failed to delete user');
+      const message = [
+        e?.code ? `Code: ${e.code}` : '',
+        e?.message ?? '',
+        e?.details ? `Details: ${JSON.stringify(e.details)}` : '',
+      ]
+        .filter(Boolean)
+        .join('\n');
+      Alert.alert('Error', message || 'Failed to delete user');
     } finally {
       setBusyId(null);
     }

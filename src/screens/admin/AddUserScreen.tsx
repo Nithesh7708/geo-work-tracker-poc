@@ -1,5 +1,5 @@
 import React, {useState} from 'react';
-import {Alert, Pressable, StyleSheet, Text, View} from 'react-native';
+import {Alert, Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
 import Feather from 'react-native-vector-icons/Feather';
 import functions from '@react-native-firebase/functions';
 import {useNavigation} from '@react-navigation/native';
@@ -14,6 +14,7 @@ export function AddUserScreen() {
   const [newPassword, setNewPassword] = useState('');
   const [role, setRole] = useState<'user' | 'admin'>('user');
   const [creating, setCreating] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   async function createUser() {
     setCreating(true);
@@ -30,7 +31,14 @@ export function AddUserScreen() {
       setNewEmail('');
       setNewPassword('');
     } catch (e: any) {
-      Alert.alert('Error', e?.message ?? 'Failed to create user');
+      const message = [
+        e?.code ? `Code: ${e.code}` : '',
+        e?.message ?? '',
+        e?.details ? `Details: ${JSON.stringify(e.details)}` : '',
+      ]
+        .filter(Boolean)
+        .join('\n');
+      Alert.alert('Error', message || 'Failed to create user');
     } finally {
       setCreating(false);
     }
@@ -49,12 +57,27 @@ export function AddUserScreen() {
         <Text style={styles.section}>User details</Text>
         <Field label="Name" value={newName} onChangeText={setNewName} autoCapitalize="words" />
         <Field label="Email" value={newEmail} onChangeText={setNewEmail} />
-        <Field
-          label="Temporary password"
-          value={newPassword}
-          onChangeText={setNewPassword}
-          secureTextEntry
-        />
+        <View style={{marginTop: 12}}>
+          <Text style={styles.label}>Temporary password</Text>
+          <View style={styles.passwordRow}>
+            <TextInput
+              value={newPassword}
+              onChangeText={setNewPassword}
+              secureTextEntry={!showPassword}
+              style={[styles.input, {flex: 1}]}
+            />
+            <Pressable
+              onPress={() => setShowPassword(prev => !prev)}
+              style={styles.eyeBtn}
+              hitSlop={10}>
+              <Feather
+                name={showPassword ? 'eye-off' : 'eye'}
+                size={16}
+                color={colors.text}
+              />
+            </Pressable>
+          </View>
+        </View>
         <Text style={styles.label}>Role</Text>
         <View style={styles.roleRow}>
           <Pressable
@@ -95,6 +118,31 @@ const styles = StyleSheet.create({
   },
   section: {marginTop: 2, color: colors.muted, fontWeight: '800'},
   label: {fontSize: 12, color: colors.muted, marginTop: 12, marginBottom: 6},
+  input: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    color: colors.text,
+    backgroundColor: colors.card,
+  },
+  passwordRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 12,
+  },
+  eyeBtn: {
+    marginLeft: 8,
+    width: 40,
+    height: 40,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
   roleRow: {flexDirection: 'row'},
   roleBtn: {
     flexDirection: 'row',
