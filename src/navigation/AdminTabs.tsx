@@ -4,6 +4,7 @@ import Feather from 'react-native-vector-icons/Feather';
 import {Pressable} from 'react-native';
 
 import {AdminDashboardScreen} from '../screens/admin/AdminDashboardScreen';
+import {AvailabilityScreen} from '../screens/admin/AvailabilityScreen';
 import {UserManagementScreen} from '../screens/admin/UserManagementScreen';
 import {ActivityLogsScreen} from '../screens/admin/ActivityLogsScreen';
 import {colors} from '../ui/navTheme';
@@ -11,6 +12,7 @@ import {signOut} from '../firebase/authApi';
 
 export type AdminTabParamList = {
   Dashboard: undefined;
+  Availability: undefined;
   Users: undefined;
   Logs: undefined;
 };
@@ -50,7 +52,9 @@ export function AdminTabs() {
           const name =
             route.name === 'Dashboard'
               ? 'grid'
-              : route.name === 'Users'
+              : route.name === 'Availability'
+                ? 'map-pin'
+                : route.name === 'Users'
                 ? 'users'
                 : route.name === 'Logs'
                   ? 'activity'
@@ -59,6 +63,11 @@ export function AdminTabs() {
         },
       })}>
       <Tab.Screen name="Dashboard" component={AdminDashboardScreen} options={{title: 'Dashboard'}} />
+      <Tab.Screen
+        name="Availability"
+        component={AvailabilityScreen}
+        options={{title: 'Availability'}}
+      />
       <Tab.Screen name="Users" component={UserManagementScreen} options={{title: 'Users'}} />
       <Tab.Screen name="Logs" component={ActivityLogsScreen} options={{title: 'Activity'}} />
     </Tab.Navigator>

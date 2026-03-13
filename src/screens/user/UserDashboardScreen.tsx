@@ -20,6 +20,7 @@ import {
   ensureLocationServicesEnabled,
   getCurrentLocationFix,
   type LocationFix,
+  maybeReverseGeocodeAddress,
   startLocationPolling,
 } from '../../services/location';
 
@@ -139,19 +140,22 @@ export function UserDashboardScreen() {
     };
   }, [uid, activeTimer?.startMs]);
 
-  function toFirestoreLocation(fix: LocationFix) {
+  async function toFirestoreLocation(fix: LocationFix) {
+    const address = await maybeReverseGeocodeAddress(fix).catch(() => null);
     return {
       ...fix,
+      ...(address ? {address} : {}),
       updatedAt: firestore.FieldValue.serverTimestamp(),
     };
   }
 
   async function writeLocation(fix: LocationFix) {
     if (!uid || !activeTimer) return;
-    const payload = {location: toFirestoreLocation(fix)};
+    const location = await toFirestoreLocation(fix);
+    const payload = {location};
     await Promise.all([
       activeTimerDoc(uid).set(payload, {merge: true}),
-      userDoc(uid).set({lastLocation: toFirestoreLocation(fix)}, {merge: true}),
+      userDoc(uid).set({lastLocation: location}, {merge: true}),
     ]);
   }
 

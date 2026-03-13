@@ -12,6 +12,7 @@ export function AddUserScreen() {
   const [newName, setNewName] = useState('');
   const [newEmail, setNewEmail] = useState('');
   const [newPassword, setNewPassword] = useState('');
+  const [role, setRole] = useState<'user' | 'admin'>('user');
   const [creating, setCreating] = useState(false);
 
   async function createUser() {
@@ -22,7 +23,7 @@ export function AddUserScreen() {
         name: newName.trim(),
         email: newEmail.trim(),
         password: newPassword,
-        role: 'user',
+        role,
       });
       Alert.alert('Created', `User created: ${(res.data as any)?.uid ?? ''}`);
       setNewName('');
@@ -54,6 +55,21 @@ export function AddUserScreen() {
           onChangeText={setNewPassword}
           secureTextEntry
         />
+        <Text style={styles.label}>Role</Text>
+        <View style={styles.roleRow}>
+          <Pressable
+            style={[styles.roleBtn, role === 'user' && styles.roleBtnActive]}
+            onPress={() => setRole('user')}>
+            <Feather name="user" size={14} color={role === 'user' ? '#0f172a' : colors.text} />
+            <Text style={[styles.roleText, role === 'user' && styles.roleTextActive]}>User</Text>
+          </Pressable>
+          <Pressable
+            style={[styles.roleBtn, role === 'admin' && styles.roleBtnActive]}
+            onPress={() => setRole('admin')}>
+            <Feather name="shield" size={14} color={role === 'admin' ? '#0f172a' : colors.text} />
+            <Text style={[styles.roleText, role === 'admin' && styles.roleTextActive]}>Admin</Text>
+          </Pressable>
+        </View>
         <Button
           title={creating ? 'Creating…' : 'Create User'}
           disabled={creating || !newName || !newEmail || !newPassword}
@@ -78,4 +94,20 @@ const styles = StyleSheet.create({
     marginTop: 14,
   },
   section: {marginTop: 2, color: colors.muted, fontWeight: '800'},
+  label: {fontSize: 12, color: colors.muted, marginTop: 12, marginBottom: 6},
+  roleRow: {flexDirection: 'row'},
+  roleBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    marginRight: 10,
+  },
+  roleBtnActive: {backgroundColor: colors.primary, borderColor: colors.primary},
+  roleText: {marginLeft: 6, color: colors.text, fontWeight: '700'},
+  roleTextActive: {color: '#0f172a'},
 });

@@ -10,12 +10,14 @@ import {BlockedScreen} from '../screens/BlockedScreen';
 import {SplashScreen} from '../screens/SplashScreen';
 import {navTheme} from '../ui/navTheme';
 import {AddUserScreen} from '../screens/admin/AddUserScreen';
+import {UserLocationScreen} from '../screens/admin/UserLocationScreen';
 
 export type RootStackParamList = {
   Login: undefined;
   User: undefined;
   Admin: undefined;
   AdminAddUser: undefined;
+  AdminUserMap: {uid: string; name: string};
   Blocked: undefined;
 };
 
@@ -41,6 +43,7 @@ export function AppNavigator() {
           <>
             <Stack.Screen name="Admin" component={AdminTabs} />
             <Stack.Screen name="AdminAddUser" component={AddUserScreen} />
+            <Stack.Screen name="AdminUserMap" component={UserLocationScreen} />
           </>
         ) : (
           <Stack.Screen name="User" component={UserTabs} />

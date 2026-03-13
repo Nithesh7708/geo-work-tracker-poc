@@ -13,6 +13,13 @@ type LocationPoint = {
   lng: number;
   accuracy?: number;
   updatedAtMs?: number;
+  address?: {
+    village?: string;
+    district?: string;
+    state?: string;
+    postcode?: string;
+    display?: string;
+  };
 };
 
 type ActiveRow = {id: string; userName: string; startMs: number; location?: LocationPoint};
@@ -132,9 +139,11 @@ export function AdminDashboardScreen() {
     return `${diffHr}h ago`;
   }
 
-  function formatLatLng(location?: LocationPoint) {
+  function formatAddress(location?: LocationPoint) {
     if (!location || !Number.isFinite(location.lat) || !Number.isFinite(location.lng))
       return 'No location';
+    const display = location.address?.display;
+    if (display) return display;
     const lat = location.lat.toFixed(5);
     const lng = location.lng.toFixed(5);
     return `${lat}, ${lng}`;
@@ -192,7 +201,7 @@ export function AdminDashboardScreen() {
               <Text style={styles.p}>Duration: {formatHms(elapsedSec)}</Text>
               <View style={styles.inline}>
                 <Feather name="map-pin" size={14} color={colors.muted} />
-                <Text style={styles.pInline}>Address: {formatLatLng(item.location)}</Text>
+                <Text style={styles.pInline}>Address: {formatAddress(item.location)}</Text>
               </View>
               <Text style={styles.p}>Updated: {formatAge(item.location?.updatedAtMs)}</Text>
             </View>
