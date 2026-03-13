@@ -6,6 +6,7 @@ import {
   Easing,
   Modal,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -21,7 +22,7 @@ import {
   timerSessionsCol,
   userDoc,
 } from '../../firebase/firestoreRefs';
-import {Screen} from '../../ui/components';
+import {Screen, Title, Body} from '../../ui/components';
 import {colors} from '../../ui/navTheme';
 import {formatHms} from '../../services/timeFormat';
 import {startTimerForegroundService, stopTimerForegroundService} from '../../services/timerForegroundService';
@@ -57,13 +58,35 @@ export function UserDashboardScreen() {
   const locationWatchId = useRef<ReturnType<typeof setInterval> | null>(null);
   const didPromptLocation = useRef(false);
   const lastAddressRef = useRef<string | null>(null);
-  const ringProgress = useRef(new Animated.Value(0)).current;
+  
+  const pulseAnim = useRef(new Animated.Value(1)).current;
+  const blinkAnim = useRef(new Animated.Value(1)).current;
+  
   const greetOpacity = useRef(new Animated.Value(0)).current;
   const greetTranslate = useRef(new Animated.Value(6)).current;
   const pressScale = useRef(new Animated.Value(1)).current;
   const {width} = useWindowDimensions();
-  const ringSize = Math.min(width - 72, 260);
-  const ringStroke = 14;
+
+  useEffect(() => {
+    if (activeTimer) {
+      Animated.loop(
+        Animated.sequence([
+          Animated.timing(pulseAnim, {toValue: 1.15, duration: 1500, easing: Easing.inOut(Easing.sin), useNativeDriver: true}),
+          Animated.timing(pulseAnim, {toValue: 1, duration: 1500, easing: Easing.inOut(Easing.sin), useNativeDriver: true}),
+        ])
+      ).start();
+
+      Animated.loop(
+        Animated.sequence([
+          Animated.timing(blinkAnim, {toValue: 0.3, duration: 800, useNativeDriver: true}),
+          Animated.timing(blinkAnim, {toValue: 1, duration: 800, useNativeDriver: true}),
+        ])
+      ).start();
+    } else {
+      pulseAnim.setValue(1);
+      blinkAnim.setValue(1);
+    }
+  }, [!!activeTimer]);
 
   useEffect(() => {
     if (didPromptLocation.current) return;
@@ -120,16 +143,6 @@ export function UserDashboardScreen() {
     setElapsedSec(Math.max(0, Math.floor((Date.now() - startMs) / 1000)));
     return () => clearInterval(id);
   }, [activeTimer?.startMs]);
-
-  useEffect(() => {
-    const next = activeTimer ? (elapsedSec % 60) / 60 : 0;
-    Animated.timing(ringProgress, {
-      toValue: next,
-      duration: activeTimer ? 900 : 300,
-      easing: Easing.linear,
-      useNativeDriver: true,
-    }).start();
-  }, [elapsedSec, activeTimer, ringProgress]);
 
   const triggerGreeting = () => {
     setShowGreeting(true);
@@ -451,15 +464,6 @@ export function UserDashboardScreen() {
     setNotice('Timer killed. No time was saved.');
   }
 
-  const rightRotate = ringProgress.interpolate({
-    inputRange: [0, 0.5, 1],
-    outputRange: ['0deg', '180deg', '180deg'],
-  });
-  const leftRotate = ringProgress.interpolate({
-    inputRange: [0, 0.5, 1],
-    outputRange: ['0deg', '0deg', '180deg'],
-  });
-
   const onPressIn = () => {
     Animated.timing(pressScale, {toValue: 0.96, duration: 120, useNativeDriver: true}).start();
   };
@@ -467,91 +471,138 @@ export function UserDashboardScreen() {
     Animated.timing(pressScale, {toValue: 1, duration: 120, useNativeDriver: true}).start();
   };
 
-  const ringStyle = {
-    width: ringSize,
-    height: ringSize,
-    borderRadius: ringSize / 2,
-  };
+  const userNameDisplay = profile?.name || firebaseUser?.displayName || 'there';
 
   return (
     <Screen>
-      <View style={styles.centerWrap}>
-        {showGreeting && (
-          <Animated.View
-            style={[
-              styles.greetingBubble,
-              {opacity: greetOpacity, transform: [{translateY: greetTranslate}]},
-            ]}>
-            <Text style={styles.greetingText}>👋 Hey! Great! Your time has started.</Text>
-          </Animated.View>
-        )}
-
-        <View
-          style={[
-            styles.ringWrap,
-            ringStyle,
-            activeTimer && styles.ringGlow,
-          ]}>
-          <View style={[styles.ringTrack, ringStyle, {borderWidth: ringStroke}]} />
-          <View style={[styles.ringHalf, {right: 0, width: ringSize / 2, height: ringSize}]}>
-            <Animated.View
-              style={[
-                styles.ringFill,
-                ringStyle,
-                {borderWidth: ringStroke, borderColor: '#22d3ee', transform: [{rotate: rightRotate}]},
-              ]}
-            />
-          </View>
-          <View style={[styles.ringHalf, {left: 0, width: ringSize / 2, height: ringSize}]}>
-            <Animated.View
-              style={[
-                styles.ringFill,
-                ringStyle,
-                {borderWidth: ringStroke, borderColor: '#4ade80', transform: [{rotate: leftRotate}]},
-              ]}
-            />
-          </View>
-          <View style={[styles.ringCenter, {width: ringSize - ringStroke * 2, height: ringSize - ringStroke * 2, borderRadius: (ringSize - ringStroke * 2) / 2}]}>
-            <Text style={styles.statusText}>{activeTimer ? 'Timer Running' : 'Timer Stopped'}</Text>
-            <Text style={styles.timeText}>{activeTimer ? formatHms(elapsedSec) : '00:00:00'}</Text>
-            {!!notice && <Text style={styles.notice}>{notice}</Text>}
-          </View>
+      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        <View style={styles.header}>
+          <Title>Hi, {userNameDisplay}!</Title>
+          <Body>Ready to track your progress today?</Body>
         </View>
 
-        <Animated.View style={{transform: [{scale: pressScale}], width: '100%'}}>
-          <Pressable
-            onPressIn={onPressIn}
-            onPressOut={onPressOut}
-            disabled={busy}
-            style={[
-              styles.toggleBtn,
-              activeTimer ? styles.toggleBtnStop : styles.toggleBtnStart,
-              busy && {opacity: 0.7},
-            ]}
-            onPress={async () => {
-              setBusyAction(activeTimer ? 'stop' : 'start');
-              setBusy(true);
-              try {
-                if (activeTimer) {
-                  await stopTimer();
-                  await stopTimerForegroundService();
-                } else {
-                  await startTimer();
+        <View style={styles.centerSection}>
+          {showGreeting && (
+            <Animated.View
+              style={[
+                styles.greetingBubble,
+                {opacity: greetOpacity, transform: [{translateY: greetTranslate}]},
+              ]}>
+              <Text style={styles.greetingText}>👋 Great! Your time has started.</Text>
+            </Animated.View>
+          )}
+
+          <View style={styles.pulseContainer}>
+            {activeTimer && (
+              <Animated.View 
+                style={[
+                  styles.pulseCircle, 
+                  {transform: [{scale: pulseAnim}]}
+                ]} 
+              />
+            )}
+            
+            <View style={[styles.hubCard, activeTimer && styles.hubCardActive]}>
+              <View style={styles.statusRow}>
+                <Animated.View 
+                  style={[
+                    styles.liveDot, 
+                    {opacity: blinkAnim, backgroundColor: activeTimer ? '#4ade80' : colors.muted}
+                  ]} 
+                />
+                <Text style={styles.statusText}>
+                  {activeTimer ? 'TRACKING LIVE' : 'SYSTEM IDLE'}
+                </Text>
+              </View>
+
+              <Text style={styles.timeText}>
+                {activeTimer ? formatHms(elapsedSec) : '00:00:00'}
+              </Text>
+
+              {!!notice && (
+                <View style={styles.noticeWrap}>
+                  <Text style={styles.notice}>{notice}</Text>
+                </View>
+              )}
+            </View>
+          </View>
+
+          <Animated.View style={{transform: [{scale: pressScale}], width: '100%', marginTop: 30}}>
+            <Pressable
+              onPressIn={onPressIn}
+              onPressOut={onPressOut}
+              disabled={busy}
+              style={[
+                styles.toggleBtn,
+                activeTimer ? styles.toggleBtnStop : styles.toggleBtnStart,
+                busy && {opacity: 0.7},
+              ]}
+              onPress={async () => {
+                setBusyAction(activeTimer ? 'stop' : 'start');
+                setBusy(true);
+                try {
+                  if (activeTimer) {
+                    await stopTimer();
+                    await stopTimerForegroundService();
+                  } else {
+                    await startTimer();
+                  }
+                } catch (e: any) {
+                  Alert.alert('Error', e?.message ?? 'Failed to update timer');
+                } finally {
+                  setBusyAction(null);
+                  setBusy(false);
                 }
-              } catch (e: any) {
-                Alert.alert('Error', e?.message ?? 'Failed to update timer');
-              } finally {
-                setBusyAction(null);
-                setBusy(false);
-              }
-            }}>
-            <Feather name={activeTimer ? 'square' : 'play'} size={18} color="#0f172a" />
-            <Text style={styles.toggleText}>
-              {activeTimer ? 'Stop Time' : 'Start Time'}
-            </Text>
-          </Pressable>
-        </Animated.View>
-      </View>
+              }}>
+              <Feather name={activeTimer ? 'square' : 'play'} size={20} color="#0f172a" />
+              <Text style={styles.toggleText}>
+                {activeTimer ? 'Stop Tracking' : 'Start Working'}
+              </Text>
+            </Pressable>
+          </Animated.View>
+
+          {activeTimer && (
+            <Pressable
+              disabled={busy}
+              style={styles.killBtn}
+              onPress={() => {
+                Alert.alert('Cancel Session?', 'This will discard current time and stop tracking.', [
+                  {text: 'No', style: 'cancel'},
+                  {
+                    text: 'Yes, Cancel',
+                    style: 'destructive',
+                    onPress: async () => {
+                      setBusyAction('kill');
+                      setBusy(true);
+                      try {
+                        await killTimer();
+                      } finally {
+                        setBusyAction(null);
+                        setBusy(false);
+                      }
+                    },
+                  },
+                ]);
+              }}>
+              <Text style={styles.killBtnText}>Discard current session</Text>
+            </Pressable>
+          )}
+        </View>
+
+        <View style={styles.statsRow}>
+          <View style={styles.statCard}>
+            <View style={styles.statIconWrap}>
+              <Feather name="map-pin" size={16} color={colors.primary} />
+            </View>
+            <View style={styles.statInfo}>
+              <Text style={styles.statLabel}>Last Location</Text>
+              <Text style={styles.statValue} numberOfLines={2}>
+                {activeTimer?.location?.addressLine || profile?.lastLocation?.addressLine || 'Searching...'}
+              </Text>
+            </View>
+          </View>
+        </View>
+      </ScrollView>
 
       <Modal transparent visible={busy} animationType="fade">
         <View style={styles.busyBackdrop}>
@@ -559,14 +610,14 @@ export function UserDashboardScreen() {
             <ActivityIndicator size="large" color={colors.primary} />
             <Text style={styles.busyTitle}>
               {busyAction === 'start'
-                ? 'Starting…'
+                ? 'Initializing…'
                 : busyAction === 'stop'
-                  ? 'Stopping…'
+                  ? 'Finalizing…'
                   : busyAction === 'kill'
-                    ? 'Ending…'
+                    ? 'Discarding…'
                     : 'Please wait…'}
             </Text>
-            <Text style={styles.busyText}>Updating timer and location.</Text>
+            <Text style={styles.busyText}>Updating timer and location records.</Text>
           </View>
         </View>
       </Modal>
@@ -575,80 +626,155 @@ export function UserDashboardScreen() {
 }
 
 const styles = StyleSheet.create({
-  centerWrap: {flex: 1, alignItems: 'center', justifyContent: 'center'},
+  scrollContent: {flexGrow: 1, paddingBottom: 40},
+  header: {marginTop: 10, marginBottom: 30},
+  centerSection: {alignItems: 'center', justifyContent: 'center', marginBottom: 40},
   greetingBubble: {
+    position: 'absolute',
+    top: -40,
+    zIndex: 10,
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: 999,
     backgroundColor: 'rgba(148,163,184,0.12)',
     borderWidth: 1,
     borderColor: colors.border,
-    marginBottom: 18,
   },
   greetingText: {color: colors.text, fontWeight: '700'},
-  ringWrap: {
+  pulseContainer: {
+    width: 240,
+    height: 240,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  ringGlow: {
-    shadowColor: '#22d3ee',
-    shadowOpacity: 0.35,
-    shadowRadius: 16,
-    elevation: 6,
-  },
-  ringTrack: {
+  pulseCircle: {
     position: 'absolute',
-    borderColor: 'rgba(148,163,184,0.25)',
+    width: 200,
+    height: 200,
+    borderRadius: 100,
+    backgroundColor: 'rgba(96,165,250,0.15)',
+    borderWidth: 1,
+    borderColor: 'rgba(96,165,250,0.3)',
   },
-  ringHalf: {
-    position: 'absolute',
-    overflow: 'hidden',
-    top: 0,
-  },
-  ringFill: {
-    position: 'absolute',
-  },
-  ringCenter: {
+  hubCard: {
+    width: 220,
+    height: 220,
+    borderRadius: 110,
+    backgroundColor: colors.card,
+    borderWidth: 2,
+    borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.bg,
-    borderRadius: 999,
+    shadowColor: '#000',
+    shadowOpacity: 0.3,
+    shadowRadius: 10,
+    elevation: 10,
+  },
+  hubCardActive: {
+    borderColor: colors.primary,
+    backgroundColor: '#0f172a',
+    shadowColor: colors.primary,
+    shadowOpacity: 0.4,
+    shadowRadius: 20,
+  },
+  statusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(15,23,42,0.8)',
     paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: colors.border,
+    marginBottom: 10,
   },
-  statusText: {color: colors.muted, fontSize: 12, letterSpacing: 1.2},
-  timeText: {color: colors.text, fontSize: 36, fontWeight: '900', marginTop: 6},
-  notice: {color: '#94a3b8', marginTop: 8, fontSize: 12, textAlign: 'center'},
+  liveDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    marginRight: 8,
+  },
+  statusText: {
+    color: colors.text,
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 1,
+  },
+  timeText: {
+    color: colors.text,
+    fontSize: 42,
+    fontWeight: '900',
+    fontVariant: ['tabular-nums'],
+  },
+  noticeWrap: {
+    position: 'absolute',
+    bottom: 24,
+    paddingHorizontal: 20,
+  },
+  notice: {
+    color: colors.muted,
+    fontSize: 10,
+    textAlign: 'center',
+    lineHeight: 14,
+  },
   toggleBtn: {
-    marginTop: 22,
-    borderRadius: 999,
-    paddingVertical: 14,
-    paddingHorizontal: 18,
+    borderRadius: 16,
+    paddingVertical: 18,
+    paddingHorizontal: 24,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 10,
+    gap: 12,
     borderWidth: 1,
+    shadowColor: '#000',
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+    elevation: 4,
   },
-  toggleBtnStart: {backgroundColor: '#22c55e', borderColor: '#22c55e'},
-  toggleBtnStop: {backgroundColor: '#f97316', borderColor: '#f97316'},
-  toggleText: {color: '#0f172a', fontWeight: '800', fontSize: 16, marginLeft: 8},
+  toggleBtnStart: {backgroundColor: colors.primary, borderColor: colors.primary},
+  toggleBtnStop: {backgroundColor: '#f59e0b', borderColor: '#f59e0b'},
+  toggleText: {color: '#0f172a', fontWeight: '900', fontSize: 18},
+  killBtn: {marginTop: 20, padding: 10},
+  killBtnText: {color: colors.muted, fontSize: 13, textDecorationLine: 'underline'},
+  statsRow: {marginTop: 10},
+  statCard: {
+    backgroundColor: colors.card,
+    borderRadius: 16,
+    padding: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  statIconWrap: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: 'rgba(96,165,250,0.1)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 14,
+  },
+  statInfo: {flex: 1},
+  statLabel: {color: colors.muted, fontSize: 11, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5},
+  statValue: {color: colors.text, fontSize: 13, fontWeight: '600', marginTop: 2},
   busyBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(2,6,23,0.65)',
+    backgroundColor: 'rgba(2,6,23,0.8)',
     alignItems: 'center',
     justifyContent: 'center',
     padding: 24,
   },
   busyCard: {
     width: '100%',
-    maxWidth: 320,
-    borderRadius: 16,
-    padding: 20,
+    maxWidth: 300,
+    borderRadius: 24,
+    padding: 24,
     backgroundColor: colors.card,
     borderWidth: 1,
     borderColor: colors.border,
     alignItems: 'center',
   },
-  busyTitle: {marginTop: 12, color: colors.text, fontWeight: '800', fontSize: 16},
-  busyText: {marginTop: 6, color: colors.muted, fontSize: 12},
+  busyTitle: {marginTop: 16, color: colors.text, fontWeight: '800', fontSize: 18},
+  busyText: {marginTop: 8, color: colors.muted, fontSize: 13, textAlign: 'center'},
 });
