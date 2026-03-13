@@ -1,4 +1,4 @@
-import React from 'react';
+import React, {useEffect, useState} from 'react';
 import {NavigationContainer} from '@react-navigation/native';
 import {createNativeStackNavigator} from '@react-navigation/native-stack';
 
@@ -25,8 +25,14 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 
 export function AppNavigator() {
   const {firebaseUser, profile, loading} = useAuth();
+  const [minSplashDone, setMinSplashDone] = useState(false);
 
-  if (loading) return <SplashScreen />;
+  useEffect(() => {
+    const id = setTimeout(() => setMinSplashDone(true), 2400);
+    return () => clearTimeout(id);
+  }, []);
+
+  if (loading || !minSplashDone) return <SplashScreen />;
 
   const isSignedIn = Boolean(firebaseUser);
   const role = profile?.role;
