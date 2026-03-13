@@ -1,5 +1,16 @@
-import React, {useEffect, useMemo, useRef, useState} from 'react';
-import {ActivityIndicator, Alert, Modal, Pressable, StyleSheet, Text, View} from 'react-native';
+import React, {useEffect, useRef, useState} from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  Animated,
+  Easing,
+  Modal,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import firestore from '@react-native-firebase/firestore';
 import Feather from 'react-native-vector-icons/Feather';
 
@@ -10,9 +21,9 @@ import {
   timerSessionsCol,
   userDoc,
 } from '../../firebase/firestoreRefs';
-import {Button, Screen} from '../../ui/components';
+import {Screen} from '../../ui/components';
 import {colors} from '../../ui/navTheme';
-import {formatHms, greetingForNow} from '../../services/timeFormat';
+import {formatHms} from '../../services/timeFormat';
 import {startTimerForegroundService, stopTimerForegroundService} from '../../services/timerForegroundService';
 import {
   stopLocationPolling,
@@ -42,9 +53,17 @@ export function UserDashboardScreen() {
   const [busy, setBusy] = useState(false);
   const [busyAction, setBusyAction] = useState<'start' | 'stop' | 'kill' | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [showGreeting, setShowGreeting] = useState(false);
   const locationWatchId = useRef<ReturnType<typeof setInterval> | null>(null);
   const didPromptLocation = useRef(false);
   const lastAddressRef = useRef<string | null>(null);
+  const ringProgress = useRef(new Animated.Value(0)).current;
+  const greetOpacity = useRef(new Animated.Value(0)).current;
+  const greetTranslate = useRef(new Animated.Value(6)).current;
+  const pressScale = useRef(new Animated.Value(1)).current;
+  const {width} = useWindowDimensions();
+  const ringSize = Math.min(width - 72, 260);
+  const ringStroke = 14;
 
   useEffect(() => {
     if (didPromptLocation.current) return;
@@ -68,11 +87,6 @@ export function UserDashboardScreen() {
       }
     })();
   }, []);
-
-  const greeting = useMemo(() => {
-    const name = profile?.name || firebaseUser?.displayName || 'there';
-    return greetingForNow(name);
-  }, [profile?.name, firebaseUser?.displayName]);
 
   useEffect(() => {
     if (!uid) return;
@@ -106,6 +120,35 @@ export function UserDashboardScreen() {
     setElapsedSec(Math.max(0, Math.floor((Date.now() - startMs) / 1000)));
     return () => clearInterval(id);
   }, [activeTimer?.startMs]);
+
+  useEffect(() => {
+    const next = activeTimer ? (elapsedSec % 60) / 60 : 0;
+    Animated.timing(ringProgress, {
+      toValue: next,
+      duration: activeTimer ? 900 : 300,
+      easing: Easing.linear,
+      useNativeDriver: true,
+    }).start();
+  }, [elapsedSec, activeTimer, ringProgress]);
+
+  const triggerGreeting = () => {
+    setShowGreeting(true);
+    greetOpacity.setValue(0);
+    greetTranslate.setValue(6);
+    Animated.sequence([
+      Animated.parallel([
+        Animated.timing(greetOpacity, {toValue: 1, duration: 280, useNativeDriver: true}),
+        Animated.timing(greetTranslate, {toValue: 0, duration: 280, useNativeDriver: true}),
+      ]),
+      Animated.delay(2400),
+      Animated.parallel([
+        Animated.timing(greetOpacity, {toValue: 0, duration: 280, useNativeDriver: true}),
+        Animated.timing(greetTranslate, {toValue: 6, duration: 280, useNativeDriver: true}),
+      ]),
+    ]).start(() => {
+      setShowGreeting(false);
+    });
+  };
 
   useEffect(() => {
     (async () => {
@@ -334,6 +377,7 @@ export function UserDashboardScreen() {
         meta: {startMs},
       }),
     );
+    triggerGreeting();
     setNotice('Timer started. Location updates every 5 seconds.');
   }
 
@@ -407,61 +451,106 @@ export function UserDashboardScreen() {
     setNotice('Timer killed. No time was saved.');
   }
 
+  const rightRotate = ringProgress.interpolate({
+    inputRange: [0, 0.5, 1],
+    outputRange: ['0deg', '180deg', '180deg'],
+  });
+  const leftRotate = ringProgress.interpolate({
+    inputRange: [0, 0.5, 1],
+    outputRange: ['0deg', '0deg', '180deg'],
+  });
+
+  const onPressIn = () => {
+    Animated.timing(pressScale, {toValue: 0.96, duration: 120, useNativeDriver: true}).start();
+  };
+  const onPressOut = () => {
+    Animated.timing(pressScale, {toValue: 1, duration: 120, useNativeDriver: true}).start();
+  };
+
+  const ringStyle = {
+    width: ringSize,
+    height: ringSize,
+    borderRadius: ringSize / 2,
+  };
+
   return (
     <Screen>
-      <Text style={styles.greeting}>{greeting}</Text>
-      <Text style={styles.sub}>Your timer</Text>
+      <View style={styles.centerWrap}>
+        {showGreeting && (
+          <Animated.View
+            style={[
+              styles.greetingBubble,
+              {opacity: greetOpacity, transform: [{translateY: greetTranslate}]},
+            ]}>
+            <Text style={styles.greetingText}>👋 Hey! Great! Your time has started.</Text>
+          </Animated.View>
+        )}
 
-      <View style={styles.card}>
-        {!!notice && <Text style={styles.notice}>{notice}</Text>}
-        <Text style={styles.status}>{activeTimer ? 'Running' : 'Stopped'}</Text>
-        <Text style={styles.time}>{activeTimer ? formatHms(elapsedSec) : '00:00:00'}</Text>
-      </View>
+        <View
+          style={[
+            styles.ringWrap,
+            ringStyle,
+            activeTimer && styles.ringGlow,
+          ]}>
+          <View style={[styles.ringTrack, ringStyle, {borderWidth: ringStroke}]} />
+          <View style={[styles.ringHalf, {right: 0, width: ringSize / 2, height: ringSize}]}>
+            <Animated.View
+              style={[
+                styles.ringFill,
+                ringStyle,
+                {borderWidth: ringStroke, borderColor: '#22d3ee', transform: [{rotate: rightRotate}]},
+              ]}
+            />
+          </View>
+          <View style={[styles.ringHalf, {left: 0, width: ringSize / 2, height: ringSize}]}>
+            <Animated.View
+              style={[
+                styles.ringFill,
+                ringStyle,
+                {borderWidth: ringStroke, borderColor: '#4ade80', transform: [{rotate: leftRotate}]},
+              ]}
+            />
+          </View>
+          <View style={[styles.ringCenter, {width: ringSize - ringStroke * 2, height: ringSize - ringStroke * 2, borderRadius: (ringSize - ringStroke * 2) / 2}]}>
+            <Text style={styles.statusText}>{activeTimer ? 'Timer Running' : 'Timer Stopped'}</Text>
+            <Text style={styles.timeText}>{activeTimer ? formatHms(elapsedSec) : '00:00:00'}</Text>
+            {!!notice && <Text style={styles.notice}>{notice}</Text>}
+          </View>
+        </View>
 
-      <View style={styles.actionRow}>
-        <Button
-          title={busy ? 'Please wait…' : activeTimer ? 'Stop' : 'Start'}
-          variant={activeTimer ? 'danger' : 'primary'}
-          disabled={busy}
-          left={<Feather name={activeTimer ? 'square' : 'play'} size={18} color="#fff" />}
-          style={{flex: 1}}
-          onPress={async () => {
-            setBusyAction(activeTimer ? 'stop' : 'start');
-            setBusy(true);
-            try {
-              if (activeTimer) {
-                await stopTimer();
-                await stopTimerForegroundService();
-              } else {
-                await startTimer();
-              }
-            } catch (e: any) {
-              Alert.alert('Error', e?.message ?? 'Failed to update timer');
-            } finally {
-              setBusyAction(null);
-              setBusy(false);
-            }
-          }}
-        />
-        {activeTimer && (
+        <Animated.View style={{transform: [{scale: pressScale}], width: '100%'}}>
           <Pressable
-            style={[styles.killButton, busy && {opacity: 0.6}]}
+            onPressIn={onPressIn}
+            onPressOut={onPressOut}
             disabled={busy}
+            style={[
+              styles.toggleBtn,
+              activeTimer ? styles.toggleBtnStop : styles.toggleBtnStart,
+              busy && {opacity: 0.7},
+            ]}
             onPress={async () => {
-              setBusyAction('kill');
+              setBusyAction(activeTimer ? 'stop' : 'start');
               setBusy(true);
               try {
-                await killTimer();
+                if (activeTimer) {
+                  await stopTimer();
+                  await stopTimerForegroundService();
+                } else {
+                  await startTimer();
+                }
               } catch (e: any) {
-                Alert.alert('Error', e?.message ?? 'Failed to kill timer');
+                Alert.alert('Error', e?.message ?? 'Failed to update timer');
               } finally {
                 setBusyAction(null);
                 setBusy(false);
               }
             }}>
-            <Feather name="x-circle" size={18} color="#fff" />
+            <Feather name={activeTimer ? 'square' : 'play'} size={18} color="#0f172a" />
+            <Text style={styles.toggleText}>
+              {activeTimer ? 'Stop Time' : 'Start Time'}
+            </Text>
           </Pressable>
-        )}
+        </Animated.View>
       </View>
 
       <Modal transparent visible={busy} animationType="fade">
@@ -486,31 +575,63 @@ export function UserDashboardScreen() {
 }
 
 const styles = StyleSheet.create({
-  greeting: {fontSize: 22, fontWeight: '900', color: colors.text},
-  sub: {marginTop: 8, color: colors.muted},
-  card: {
-    marginTop: 12,
-    borderRadius: 16,
-    padding: 16,
-    backgroundColor: colors.card,
+  centerWrap: {flex: 1, alignItems: 'center', justifyContent: 'center'},
+  greetingBubble: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 999,
+    backgroundColor: 'rgba(148,163,184,0.12)',
     borderWidth: 1,
     borderColor: colors.border,
+    marginBottom: 18,
   },
-  notice: {color: '#bae6fd', marginBottom: 10, fontSize: 13, lineHeight: 18},
-  status: {color: '#cbd5e1', fontSize: 14},
-  time: {color: colors.text, fontSize: 34, fontWeight: '900', marginTop: 8},
-  actionRow: {flexDirection: 'row', alignItems: 'center', marginTop: 14},
-  killButton: {
-    marginLeft: 10,
-    width: 44,
-    height: 44,
-    borderRadius: 12,
+  greetingText: {color: colors.text, fontWeight: '700'},
+  ringWrap: {
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#0f172a',
-    borderWidth: 1,
-    borderColor: colors.border,
   },
+  ringGlow: {
+    shadowColor: '#22d3ee',
+    shadowOpacity: 0.35,
+    shadowRadius: 16,
+    elevation: 6,
+  },
+  ringTrack: {
+    position: 'absolute',
+    borderColor: 'rgba(148,163,184,0.25)',
+  },
+  ringHalf: {
+    position: 'absolute',
+    overflow: 'hidden',
+    top: 0,
+  },
+  ringFill: {
+    position: 'absolute',
+  },
+  ringCenter: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.bg,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+  },
+  statusText: {color: colors.muted, fontSize: 12, letterSpacing: 1.2},
+  timeText: {color: colors.text, fontSize: 36, fontWeight: '900', marginTop: 6},
+  notice: {color: '#94a3b8', marginTop: 8, fontSize: 12, textAlign: 'center'},
+  toggleBtn: {
+    marginTop: 22,
+    borderRadius: 999,
+    paddingVertical: 14,
+    paddingHorizontal: 18,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    borderWidth: 1,
+  },
+  toggleBtnStart: {backgroundColor: '#22c55e', borderColor: '#22c55e'},
+  toggleBtnStop: {backgroundColor: '#f97316', borderColor: '#f97316'},
+  toggleText: {color: '#0f172a', fontWeight: '800', fontSize: 16, marginLeft: 8},
   busyBackdrop: {
     flex: 1,
     backgroundColor: 'rgba(2,6,23,0.65)',

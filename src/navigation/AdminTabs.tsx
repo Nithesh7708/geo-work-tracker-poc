@@ -8,7 +8,9 @@ import {AvailabilityScreen} from '../screens/admin/AvailabilityScreen';
 import {UserManagementScreen} from '../screens/admin/UserManagementScreen';
 import {ActivityLogsScreen} from '../screens/admin/ActivityLogsScreen';
 import {colors} from '../ui/navTheme';
-import {signOut} from '../firebase/authApi';
+import {signOut, stopActiveTimerForLogout} from '../firebase/authApi';
+import {useAuth} from '../state/AuthProvider';
+import {activeTimerDoc} from '../firebase/firestoreRefs';
 
 export type AdminTabParamList = {
   Dashboard: undefined;
@@ -20,10 +22,47 @@ export type AdminTabParamList = {
 const Tab = createBottomTabNavigator<AdminTabParamList>();
 
 export function AdminTabs() {
+  const {firebaseUser} = useAuth();
   const [loggingOut, setLoggingOut] = useState(false);
 
   const handleLogout = async () => {
     if (loggingOut) return;
+    const uid = firebaseUser?.uid;
+    if (!uid) {
+      setLoggingOut(true);
+      try {
+        await signOut();
+      } finally {
+        setLoggingOut(false);
+      }
+      return;
+    }
+
+    const activeSnap = await activeTimerDoc(uid).get();
+    if (activeSnap.exists) {
+      Alert.alert('Timer running', 'Stop the timer before logout?', [
+        {text: 'Cancel', style: 'cancel'},
+        {
+          text: 'Stop & Logout',
+          style: 'destructive',
+          onPress: async () => {
+            setLoggingOut(true);
+            try {
+              await stopActiveTimerForLogout(uid);
+              await signOut();
+            } catch (e: any) {
+              Alert.alert(
+                'Logout failed',
+                e?.message ?? 'Unable to stop timer. Please try again.',
+              );
+            } finally {
+              setLoggingOut(false);
+            }
+          },
+        },
+      ]);
+      return;
+    }
     setLoggingOut(true);
     try {
       await signOut();
