@@ -4,7 +4,9 @@ import {
   Alert,
   Animated,
   Easing,
+  Linking,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -55,6 +57,17 @@ export function UserDashboardScreen() {
   const [busyAction, setBusyAction] = useState<'start' | 'stop' | 'kill' | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [showGreeting, setShowGreeting] = useState(false);
+  const [locationPrompt, setLocationPrompt] = useState<{
+    visible: boolean;
+    title: string;
+    message: string;
+    type: 'permission' | 'services';
+  }>({
+    visible: false,
+    title: '',
+    message: '',
+    type: 'permission',
+  });
   const locationWatchId = useRef<ReturnType<typeof setInterval> | null>(null);
   const didPromptLocation = useRef(false);
   const lastAddressRef = useRef<string | null>(null);
@@ -110,6 +123,29 @@ export function UserDashboardScreen() {
       }
     })();
   }, []);
+
+  const showLocationPrompt = (type: 'permission' | 'services', message?: string) => {
+    const title =
+      type === 'permission' ? 'Location Permission Required' : 'Turn On Location Services';
+    const fallbackMessage =
+      type === 'permission'
+        ? 'Please allow location access so we can track your work time accurately.'
+        : 'Location (GPS) is turned off. Please enable it to start tracking.';
+    setLocationPrompt({
+      visible: true,
+      title,
+      message: message ?? fallbackMessage,
+      type,
+    });
+  };
+
+  const openLocationSettings = async (type: 'permission' | 'services') => {
+    if (Platform.OS === 'android' && type === 'services') {
+      await Linking.openURL('android.settings.LOCATION_SOURCE_SETTINGS');
+      return;
+    }
+    await Linking.openSettings();
+  };
 
   useEffect(() => {
     if (!uid) return;
@@ -342,14 +378,14 @@ export function UserDashboardScreen() {
     if (!uid) return;
     const permissionOk = await ensureLocationPermission();
     if (!permissionOk) {
-      Alert.alert('Location required', 'Please allow location access to start tracking.');
+      showLocationPrompt('permission');
       return;
     }
     const servicesOk = await ensureLocationServicesEnabled();
     if (!servicesOk) {
-      Alert.alert(
-        'Location needed',
-        'Please turn on Location (GPS). If you do not see a system popup, enable Location from Quick Settings.',
+      showLocationPrompt(
+        'services',
+        'Please turn on Location (GPS). If you do not see a system popup, enable it in Settings.',
       );
       return;
     }
@@ -359,8 +395,8 @@ export function UserDashboardScreen() {
     } catch (e: any) {
       const code = e?.code as number | undefined;
       const isLocationOff = code === 2;
-      Alert.alert(
-        'Location needed',
+      showLocationPrompt(
+        'services',
         isLocationOff
           ? 'Please turn on Location (GPS) to start tracking.'
           : e?.message ?? 'Unable to fetch your location. Please enable GPS and try again.',
@@ -621,6 +657,41 @@ export function UserDashboardScreen() {
           </View>
         </View>
       </Modal>
+
+      <Modal transparent visible={locationPrompt.visible} animationType="fade">
+        <View style={styles.permissionBackdrop}>
+          <View style={styles.permissionCard}>
+            <View style={styles.permissionIcon}>
+              <Feather
+                name={locationPrompt.type === 'permission' ? 'lock' : 'navigation'}
+                size={22}
+                color={colors.primary}
+              />
+            </View>
+            <Text style={styles.permissionTitle}>{locationPrompt.title}</Text>
+            <Text style={styles.permissionMessage}>{locationPrompt.message}</Text>
+            <View style={styles.permissionActions}>
+              <Pressable
+                onPress={() => setLocationPrompt(prev => ({...prev, visible: false}))}
+                style={[styles.permissionBtn, styles.permissionBtnGhost]}>
+                <Text style={styles.permissionBtnGhostText}>Close</Text>
+              </Pressable>
+              <Pressable
+                onPress={async () => {
+                  setLocationPrompt(prev => ({...prev, visible: false}));
+                  try {
+                    await openLocationSettings(locationPrompt.type);
+                  } catch {
+                    // ignore settings errors
+                  }
+                }}
+                style={[styles.permissionBtn, styles.permissionBtnPrimary]}>
+                <Text style={styles.permissionBtnPrimaryText}>Open Settings</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </Screen>
   );
 }
@@ -777,4 +848,56 @@ const styles = StyleSheet.create({
   },
   busyTitle: {marginTop: 16, color: colors.text, fontWeight: '800', fontSize: 18},
   busyText: {marginTop: 8, color: colors.muted, fontSize: 13, textAlign: 'center'},
+  permissionBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(2,6,23,0.72)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+  },
+  permissionCard: {
+    width: '100%',
+    maxWidth: 320,
+    backgroundColor: colors.card,
+    borderRadius: 24,
+    padding: 24,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+  },
+  permissionIcon: {
+    width: 46,
+    height: 46,
+    borderRadius: 14,
+    backgroundColor: 'rgba(96,165,250,0.14)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 12,
+  },
+  permissionTitle: {color: colors.text, fontSize: 18, fontWeight: '800', textAlign: 'center'},
+  permissionMessage: {
+    marginTop: 8,
+    color: colors.muted,
+    fontSize: 13,
+    lineHeight: 18,
+    textAlign: 'center',
+  },
+  permissionActions: {
+    marginTop: 18,
+    width: '100%',
+    flexDirection: 'row',
+    gap: 10,
+  },
+  permissionBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+  },
+  permissionBtnGhost: {borderColor: colors.border, backgroundColor: 'transparent'},
+  permissionBtnGhostText: {color: colors.text, fontWeight: '700'},
+  permissionBtnPrimary: {borderColor: colors.primary, backgroundColor: colors.primary},
+  permissionBtnPrimaryText: {color: '#0f172a', fontWeight: '800'},
 });
