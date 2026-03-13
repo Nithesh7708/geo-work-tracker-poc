@@ -1,5 +1,6 @@
 import {Platform} from 'react-native';
 import PushNotification, {Importance} from 'react-native-push-notification';
+import PushNotificationIOS from '@react-native-community/push-notification-ios';
 
 const TIMER_CHANNEL_ID = 'timer-running';
 const ADMIN_CHANNEL_ID = 'admin-events';
@@ -10,6 +11,12 @@ export function configurePushNotifications() {
   if (configured) return;
   configured = true;
   PushNotification.configure({
+    onNotification: notification => {
+      if (Platform.OS === 'ios') {
+        notification.finish(PushNotificationIOS.FetchResult.NoData);
+      }
+    },
+    popInitialNotification: true,
     requestPermissions: false,
   });
 }
@@ -66,8 +73,10 @@ export function showAdminAlertNotification(title: string, message: string) {
     channelId: ADMIN_CHANNEL_ID,
     title,
     message,
-    subText: 'Activity update',
+    subText: 'Tap to open',
     priority: 'high',
     visibility: 'public',
+    autoCancel: true,
+    invokeApp: true,
   });
 }

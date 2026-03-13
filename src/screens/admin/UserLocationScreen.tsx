@@ -5,7 +5,7 @@ import MapView, {Marker} from 'react-native-maps';
 import {useNavigation, useRoute} from '@react-navigation/native';
 
 import {userDoc} from '../../firebase/firestoreRefs';
-import {Screen} from '../../ui/components';
+import {Screen, Title} from '../../ui/components';
 import {colors} from '../../ui/navTheme';
 
 type RouteParams = {uid: string; name: string};
@@ -49,77 +49,220 @@ export function UserLocationScreen() {
     <Screen>
       <View style={styles.header}>
         <Pressable onPress={() => navigation.goBack()} hitSlop={10} style={styles.backBtn}>
-          <Feather name="chevron-left" size={22} color={colors.text} />
+          <Feather name="arrow-left" size={24} color={colors.text} />
         </Pressable>
-        <Text style={styles.title}>{name || 'User location'}</Text>
+        <Title>{name || 'Location'}</Title>
       </View>
 
-      <View style={styles.card}>
+      <View style={styles.mapContainer}>
         {region ? (
-          <MapView style={styles.map} region={region}>
+          <MapView 
+            style={styles.map} 
+            region={region}
+            customMapStyle={mapStyle}
+          >
             <Marker
               coordinate={{latitude: region.latitude, longitude: region.longitude}}
               title={name}
-              description={location?.addressLine || ''}
-            />
+            >
+              <View style={styles.markerWrap}>
+                <View style={styles.markerInner}>
+                  <Feather name="user" size={14} color="#fff" />
+                </View>
+                <View style={styles.markerArrow} />
+              </View>
+            </Marker>
           </MapView>
         ) : (
           <View style={styles.empty}>
+            <Feather name="map-pin" size={40} color={colors.border} />
             <Text style={styles.emptyText}>No live location yet.</Text>
           </View>
         )}
       </View>
 
       {location && (
-        <View style={styles.meta}>
-          <Text style={styles.metaLabel}>Address</Text>
-          <Text style={styles.metaText}>
-            {location.addressLine || `${location.lat.toFixed(5)}, ${location.lng.toFixed(5)}`}
-          </Text>
-          <Text style={styles.metaSub}>
-            Lat: {location.lat.toFixed(6)} · Lng: {location.lng.toFixed(6)}
-          </Text>
-          {!!location.accuracy && (
-            <Text style={styles.metaSub}>Accuracy: {location.accuracy.toFixed(2)} m</Text>
-          )}
-          {Number.isFinite(location.altitude) && (
-            <Text style={styles.metaSub}>
-              Altitude: {Number(location.altitude).toFixed(1)} m
-            </Text>
-          )}
-          {Number.isFinite(location.heading) && (
-            <Text style={styles.metaSub}>Heading: {Number(location.heading).toFixed(0)}°</Text>
-          )}
+        <View style={styles.metaContainer}>
+          <View style={styles.addressCard}>
+            <View style={styles.iconBox}>
+              <Feather name="map-pin" size={18} color={colors.primary} />
+            </View>
+            <View style={{flex: 1}}>
+              <Text style={styles.metaLabel}>LAST KNOWN ADDRESS</Text>
+              <Text style={styles.addressText}>
+                {location.addressLine || 'Address not resolved'}
+              </Text>
+            </View>
+          </View>
+
+          <View style={styles.statsRow}>
+            <View style={styles.statCard}>
+              <Text style={styles.statLabel}>LATITUDE</Text>
+              <Text style={styles.statValue}>{location.lat.toFixed(6)}</Text>
+            </View>
+            <View style={styles.statCard}>
+              <Text style={styles.statLabel}>LONGITUDE</Text>
+              <Text style={styles.statValue}>{location.lng.toFixed(6)}</Text>
+            </View>
+          </View>
+
+          <View style={styles.detailsGrid}>
+            {!!location.accuracy && (
+              <View style={styles.detailItem}>
+                <Feather name="target" size={14} color={colors.muted} />
+                <Text style={styles.detailText}>Accuracy: {location.accuracy.toFixed(1)}m</Text>
+              </View>
+            )}
+            {Number.isFinite(location.altitude) && (
+              <View style={styles.detailItem}>
+                <Feather name="trending-up" size={14} color={colors.muted} />
+                <Text style={styles.detailText}>Altitude: {Number(location.altitude).toFixed(1)}m</Text>
+              </View>
+            )}
+          </View>
         </View>
       )}
     </Screen>
   );
 }
 
+const mapStyle = [
+  {
+    "elementType": "geometry",
+    "stylers": [{"color": "#1d2c4d"}]
+  },
+  {
+    "elementType": "labels.text.fill",
+    "stylers": [{"color": "#8ec3b9"}]
+  },
+  {
+    "elementType": "labels.text.stroke",
+    "stylers": [{"color": "#1a3646"}]
+  },
+  {
+    "featureType": "administrative.country",
+    "elementType": "geometry.stroke",
+    "stylers": [{"color": "#4b6878"}]
+  },
+  {
+    "featureType": "landscape.man_made",
+    "elementType": "geometry.stroke",
+    "stylers": [{"color": "#334e87"}]
+  },
+  {
+    "featureType": "poi",
+    "elementType": "geometry",
+    "stylers": [{"color": "#283d6a"}]
+  },
+  {
+    "featureType": "road",
+    "elementType": "geometry",
+    "stylers": [{"color": "#304a7d"}]
+  },
+  {
+    "featureType": "water",
+    "elementType": "geometry",
+    "stylers": [{"color": "#0e1626"}]
+  }
+];
+
 const styles = StyleSheet.create({
-  header: {flexDirection: 'row', alignItems: 'center', marginTop: 6},
-  backBtn: {paddingRight: 6},
-  title: {fontSize: 20, fontWeight: '900', color: colors.text},
-  card: {
-    marginTop: 12,
-    borderRadius: 16,
+  header: {flexDirection: 'row', alignItems: 'center', marginTop: 10, marginBottom: 20, gap: 12},
+  backBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: colors.card,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  mapContainer: {
+    height: 320,
+    borderRadius: 24,
     overflow: 'hidden',
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.card,
   },
-  map: {height: 280, width: '100%'},
-  empty: {height: 280, alignItems: 'center', justifyContent: 'center'},
-  emptyText: {color: colors.muted},
-  meta: {
-    marginTop: 10,
-    padding: 12,
-    borderRadius: 12,
+  map: {flex: 1},
+  markerWrap: {alignItems: 'center'},
+  markerInner: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: colors.primary,
+    borderWidth: 2,
+    borderColor: '#fff',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOpacity: 0.3,
+    shadowRadius: 4,
+    elevation: 5,
+  },
+  markerArrow: {
+    width: 0,
+    height: 0,
+    backgroundColor: 'transparent',
+    borderStyle: 'solid',
+    borderLeftWidth: 6,
+    borderRightWidth: 6,
+    borderTopWidth: 8,
+    borderLeftColor: 'transparent',
+    borderRightColor: 'transparent',
+    borderTopColor: colors.primary,
+    marginTop: -2,
+  },
+  empty: {flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16},
+  emptyText: {color: colors.muted, fontSize: 15, fontWeight: '600'},
+  
+  metaContainer: {marginTop: 24, gap: 16},
+  addressCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
     backgroundColor: colors.card,
+    borderRadius: 20,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: colors.border,
+    gap: 16,
+  },
+  iconBox: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: 'rgba(96,165,250,0.1)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  metaLabel: {color: colors.muted, fontSize: 10, fontWeight: '800', letterSpacing: 1},
+  addressText: {color: colors.text, fontSize: 15, fontWeight: '600', marginTop: 4, lineHeight: 20},
+  
+  statsRow: {flexDirection: 'row', gap: 12},
+  statCard: {
+    flex: 1,
+    backgroundColor: colors.card,
+    borderRadius: 16,
+    padding: 14,
     borderWidth: 1,
     borderColor: colors.border,
   },
-  metaLabel: {color: colors.muted, fontSize: 12},
-  metaText: {color: colors.text},
-  metaSub: {color: colors.muted, marginTop: 6},
+  statLabel: {color: colors.muted, fontSize: 9, fontWeight: '800', letterSpacing: 0.5},
+  statValue: {color: colors.text, fontSize: 14, fontWeight: '700', marginTop: 4},
+  
+  detailsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+    backgroundColor: 'rgba(15,23,42,0.3)',
+    padding: 16,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  detailItem: {flexDirection: 'row', alignItems: 'center', gap: 8, minWidth: '45%'},
+  detailText: {color: colors.muted, fontSize: 12, fontWeight: '600'},
 });
+

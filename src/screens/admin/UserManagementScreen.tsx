@@ -5,7 +5,7 @@ import Feather from 'react-native-vector-icons/Feather';
 import {useNavigation} from '@react-navigation/native';
 
 import {usersCol} from '../../firebase/firestoreRefs';
-import {Button, Screen} from '../../ui/components';
+import {Screen, Title, Body} from '../../ui/components';
 import {colors} from '../../ui/navTheme';
 import type {UserProfile} from '../../types/models';
 import {useAuth} from '../../state/AuthProvider';
@@ -100,150 +100,226 @@ export function UserManagementScreen() {
   return (
     <Screen>
       <View style={styles.headerRow}>
-        <Text style={styles.section}>Users</Text>
+        <View style={{flex: 1}}>
+          <Title>User Directory</Title>
+          <Body>Manage team members and access roles.</Body>
+        </View>
         <Pressable
           onPress={() => navigation.navigate('AdminAddUser' as never)}
           style={styles.addBtn}>
-          <Feather name="user-plus" size={16} color="#0f172a" />
-          <Text style={styles.addText}>Add</Text>
+          <Feather name="plus" size={20} color="#0f172a" />
         </Pressable>
       </View>
-      <View style={styles.filterRowWrap}>
-        <View style={styles.filterRow}>
-          <Pressable
-            style={[styles.filterBtn, filter === 'available' && styles.filterBtnActive]}
-            onPress={() => setFilter('available')}>
-            <Feather
-              name="check-circle"
-              size={14}
-              color={filter === 'available' ? '#0f172a' : colors.text}
-            />
-            <Text style={[styles.filterText, filter === 'available' && styles.filterTextActive]}>
-              Available
-            </Text>
-          </Pressable>
-          <Pressable
-            style={[styles.filterBtn, filter === 'unavailable' && styles.filterBtnActive]}
-            onPress={() => setFilter('unavailable')}>
-            <Feather
-              name="slash"
-              size={14}
-              color={filter === 'unavailable' ? '#0f172a' : colors.text}
-            />
-            <Text style={[styles.filterText, filter === 'unavailable' && styles.filterTextActive]}>
-              Unavailable
-            </Text>
-          </Pressable>
-        </View>
+
+      <View style={styles.filterContainer}>
+        <Pressable
+          style={[styles.filterPill, filter === 'available' && styles.filterPillActive]}
+          onPress={() => setFilter('available')}>
+          <Text style={[styles.filterPillText, filter === 'available' && styles.filterPillTextActive]}>
+            Active Members
+          </Text>
+        </Pressable>
+        <Pressable
+          style={[styles.filterPill, filter === 'unavailable' && styles.filterPillActive]}
+          onPress={() => setFilter('unavailable')}>
+          <Text style={[styles.filterPillText, filter === 'unavailable' && styles.filterPillTextActive]}>
+            Inactive
+          </Text>
+        </Pressable>
       </View>
+
       <FlatList
         data={filteredRows}
         keyExtractor={r => r.uid}
-        contentContainerStyle={{paddingTop: 10}}
-        ItemSeparatorComponent={() => <View style={{height: 10}} />}
-        renderItem={({item}) => (
-          <View style={styles.row}>
-            <View style={styles.rowTop}>
-              <View style={{flex: 1}}>
-                <Text style={styles.h}>
-                  {item.name} {item.uid === firebaseUser?.uid ? '· You' : ''} · {item.role}
-                </Text>
-                <Text style={styles.p}>{item.email}</Text>
+        contentContainerStyle={{paddingBottom: 40}}
+        ItemSeparatorComponent={() => <View style={{height: 12}} />}
+        renderItem={({item}) => {
+          const isMe = item.uid === firebaseUser?.uid;
+          return (
+            <View style={styles.row}>
+              <View style={styles.rowMain}>
+                <View style={styles.avatarWrap}>
+                  <Text style={styles.avatarText}>{item.name?.[0] || '?'}</Text>
+                </View>
+                <View style={{flex: 1}}>
+                  <View style={styles.nameRow}>
+                    <Text style={styles.nameText} numberOfLines={1}>{item.name}</Text>
+                    {isMe && (
+                      <View style={styles.meBadge}>
+                        <Text style={styles.meBadgeText}>YOU</Text>
+                      </View>
+                    )}
+                  </View>
+                  <Text style={styles.emailText} numberOfLines={1}>{item.email}</Text>
+                  
+                  <View style={styles.roleBadge}>
+                    <Feather name={item.role === 'admin' ? 'shield' : 'user'} size={10} color={colors.primary} />
+                    <Text style={styles.roleText}>{item.role.toUpperCase()}</Text>
+                  </View>
+                </View>
               </View>
-              <View style={styles.iconRow}>
+
+              <View style={styles.divider} />
+
+              <View style={styles.actionRow}>
                 <Pressable
-                  style={[styles.iconBtn, item.active && styles.iconBtnActive]}
-                  disabled={busyId === item.uid || item.uid === firebaseUser?.uid}
+                  style={[styles.actionBtn, item.active && styles.actionBtnActive]}
+                  disabled={busyId === item.uid || isMe}
                   onPress={() => toggleActive(item.uid, !item.active)}>
                   <Feather
-                    name={item.active ? 'toggle-right' : 'toggle-left'}
+                    name={item.active ? 'user-check' : 'user-x'}
                     size={16}
-                    color={item.active ? '#0f172a' : colors.text}
+                    color={item.active ? colors.primary : colors.muted}
                   />
+                  <Text style={[styles.actionBtnText, item.active && {color: colors.primary}]}>
+                    {item.active ? 'Active' : 'Enable'}
+                  </Text>
                 </Pressable>
+
                 <Pressable
-                  style={styles.iconBtn}
-                  disabled={busyId === item.uid || item.uid === firebaseUser?.uid}
+                  style={styles.actionBtn}
+                  disabled={busyId === item.uid || isMe}
                   onPress={() => setRole(item.uid, item.role === 'admin' ? 'user' : 'admin')}>
                   <Feather
-                    name={item.role === 'admin' ? 'user' : 'shield'}
+                    name={item.role === 'admin' ? 'arrow-down-circle' : 'arrow-up-circle'}
                     size={16}
-                    color={colors.text}
+                    color={colors.muted}
                   />
+                  <Text style={styles.actionBtnText}>
+                    {item.role === 'admin' ? 'Demote' : 'Promote'}
+                  </Text>
                 </Pressable>
-                <Pressable
-                  style={[styles.iconBtn, styles.iconBtnDanger]}
-                  disabled={busyId === item.uid || item.uid === firebaseUser?.uid}
-                  onPress={() => {
-                    Alert.alert('Delete user', `Delete ${item.name}?`, [
-                      {text: 'Cancel', style: 'cancel'},
-                      {text: 'Delete', style: 'destructive', onPress: () => deleteUser(item.uid, item.name)},
-                    ]);
-                  }}>
-                  <Feather name="trash-2" size={16} color="#fff" />
-                </Pressable>
+
+                {!isMe && (
+                  <Pressable
+                    style={[styles.actionBtn, styles.deleteBtn]}
+                    disabled={busyId === item.uid}
+                    onPress={() => {
+                      Alert.alert('Delete user', `Permanently remove ${item.name}?`, [
+                        {text: 'Cancel', style: 'cancel'},
+                        {text: 'Delete', style: 'destructive', onPress: () => deleteUser(item.uid, item.name)},
+                      ]);
+                    }}>
+                    <Feather name="trash-2" size={16} color="#fca5a5" />
+                  </Pressable>
+                )}
               </View>
             </View>
-          </View>
-        )}
+          );
+        }}
       />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  section: {marginTop: 6, color: colors.muted, fontWeight: '800'},
-  headerRow: {marginTop: 10, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'},
+  headerRow: {marginTop: 10, marginBottom: 20, flexDirection: 'row', alignItems: 'center'},
   addBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.primary,
-    borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-  },
-  addText: {marginLeft: 6, color: '#0f172a', fontWeight: '800', fontSize: 12},
-  filterRowWrap: {marginTop: 10},
-  filterRow: {flexDirection: 'row'},
-  filterBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.border,
-    marginLeft: 8,
-  },
-  filterBtnActive: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
-  },
-  filterText: {marginLeft: 6, color: colors.text, fontSize: 12, fontWeight: '700'},
-  filterTextActive: {color: '#0f172a'},
-  row: {
+    width: 44,
+    height: 44,
     borderRadius: 14,
-    padding: 12,
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  h: {color: colors.text, fontWeight: '900', fontSize: 16},
-  p: {color: colors.muted, marginTop: 4},
-  rowTop: {flexDirection: 'row', alignItems: 'center'},
-  iconRow: {flexDirection: 'row', marginLeft: 10},
-  iconBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
+    backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
+    shadowColor: colors.primary,
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  filterContainer: {
+    flexDirection: 'row',
+    backgroundColor: 'rgba(31,42,68,0.3)',
+    borderRadius: 12,
+    padding: 4,
+    marginBottom: 20,
+  },
+  filterPill: {
+    flex: 1,
+    paddingVertical: 8,
+    alignItems: 'center',
+    borderRadius: 8,
+  },
+  filterPillActive: {
     backgroundColor: colors.card,
     borderWidth: 1,
     borderColor: colors.border,
-    marginLeft: 6,
   },
-  iconBtnActive: {backgroundColor: colors.primary, borderColor: colors.primary},
-  iconBtnDanger: {backgroundColor: '#dc2626', borderColor: '#dc2626'},
+  filterPillText: {color: colors.muted, fontSize: 13, fontWeight: '700'},
+  filterPillTextActive: {color: colors.text},
+  
+  row: {
+    borderRadius: 20,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    overflow: 'hidden',
+  },
+  rowMain: {
+    padding: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  avatarWrap: {
+    width: 48,
+    height: 48,
+    borderRadius: 16,
+    backgroundColor: 'rgba(96,165,250,0.1)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(96,165,250,0.2)',
+  },
+  avatarText: {color: colors.primary, fontSize: 20, fontWeight: '900'},
+  nameRow: {flexDirection: 'row', alignItems: 'center', gap: 8},
+  nameText: {color: colors.text, fontSize: 16, fontWeight: '800', flexShrink: 1},
+  meBadge: {
+    backgroundColor: 'rgba(148,163,184,0.15)',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+  },
+  meBadgeText: {color: colors.muted, fontSize: 9, fontWeight: '900'},
+  emailText: {color: colors.muted, fontSize: 13, marginTop: 2},
+  roleBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: 8,
+    backgroundColor: 'rgba(96,165,250,0.05)',
+    alignSelf: 'flex-start',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  roleText: {color: colors.primary, fontSize: 10, fontWeight: '900', letterSpacing: 0.5},
+  
+  divider: {height: 1, backgroundColor: colors.border, opacity: 0.5},
+  
+  actionRow: {
+    flexDirection: 'row',
+    backgroundColor: 'rgba(15,23,42,0.2)',
+    padding: 8,
+    gap: 8,
+  },
+  actionBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 8,
+    borderRadius: 10,
+    backgroundColor: 'rgba(31,42,68,0.2)',
+  },
+  actionBtnActive: {
+    backgroundColor: 'rgba(96,165,250,0.08)',
+  },
+  actionBtnText: {color: colors.muted, fontSize: 12, fontWeight: '700'},
+  deleteBtn: {
+    flex: 0,
+    width: 44,
+    backgroundColor: 'rgba(239,68,68,0.1)',
+  },
 });
+

@@ -3,7 +3,7 @@ import {FlatList, Linking, Modal, Pressable, StyleSheet, Text, View} from 'react
 import Feather from 'react-native-vector-icons/Feather';
 
 import {activeTimersCol, userDoc, usersCol} from '../../firebase/firestoreRefs';
-import {Screen} from '../../ui/components';
+import {Screen, Title, Body} from '../../ui/components';
 import {colors} from '../../ui/navTheme';
 
 type LocationPoint = {
@@ -96,189 +96,292 @@ export function AvailabilityScreen() {
     return formatLatLng(user);
   }
 
-  function formatLatLng(user?: UserRow) {
-    const loc = user?.lastLocation;
-    if (!loc || !Number.isFinite(loc.lat) || !Number.isFinite(loc.lng)) return 'No coords';
-    return `${loc.lat.toFixed(6)}, ${loc.lng.toFixed(6)}`;
-  }
-
   return (
     <Screen>
-      <View style={styles.headerRow}>
-        <Text style={styles.section}>Availability</Text>
-        <View style={styles.filterRow}>
-          <Pressable
-            style={[styles.filterBtn, filter === 'available' && styles.filterBtnActive]}
-            onPress={() => setFilter('available')}>
-            <Feather
-              name="check-circle"
-              size={14}
-              color={filter === 'available' ? '#0f172a' : colors.text}
-            />
-            <Text style={[styles.filterText, filter === 'available' && styles.filterTextActive]}>
-              Available
-            </Text>
-          </Pressable>
-          <Pressable
-            style={[styles.filterBtn, filter === 'unavailable' && styles.filterBtnActive]}
-            onPress={() => setFilter('unavailable')}>
-            <Feather
-              name="slash"
-              size={14}
-              color={filter === 'unavailable' ? '#0f172a' : colors.text}
-            />
-            <Text style={[styles.filterText, filter === 'unavailable' && styles.filterTextActive]}>
-              Unavailable
-            </Text>
-          </Pressable>
-        </View>
+      <View style={styles.headerArea}>
+        <Title>Availability</Title>
+        <Body>Monitor real-time status of your workforce.</Body>
+      </View>
+
+      <View style={styles.filterContainer}>
+        <Pressable
+          style={[styles.filterPill, filter === 'available' && styles.filterPillActive]}
+          onPress={() => setFilter('available')}>
+          <Text style={[styles.filterPillText, filter === 'available' && styles.filterPillTextActive]}>
+            Available Now ({rows.filter(r => activeIds.has(r.id)).length})
+          </Text>
+        </Pressable>
+        <Pressable
+          style={[styles.filterPill, filter === 'unavailable' && styles.filterPillActive]}
+          onPress={() => setFilter('unavailable')}>
+          <Text style={[styles.filterPillText, filter === 'unavailable' && styles.filterPillTextActive]}>
+            Offline
+          </Text>
+        </Pressable>
       </View>
 
       <FlatList
         data={filteredRows}
         keyExtractor={r => r.id}
-        contentContainerStyle={{paddingTop: 10}}
-        ItemSeparatorComponent={() => <View style={{height: 10}} />}
-        renderItem={({item}) => (
-          <View style={styles.row}>
-            <View style={styles.rowTop}>
-              <View style={{flex: 1}}>
-                <Text style={styles.h}>{item.name}</Text>
-                <Text style={styles.p}>{item.email}</Text>
+        contentContainerStyle={{paddingBottom: 40}}
+        ItemSeparatorComponent={() => <View style={{height: 12}} />}
+        renderItem={({item}) => {
+          const isAvailable = activeIds.has(item.id);
+          return (
+            <View style={styles.row}>
+              <View style={styles.rowMain}>
+                <View style={[styles.statusIndicator, {backgroundColor: isAvailable ? '#4ade80' : colors.muted}]} />
+                <View style={{flex: 1}}>
+                  <Text style={styles.userName}>{item.name}</Text>
+                  <Text style={styles.userEmail}>{item.email}</Text>
+                </View>
+                <View style={styles.actionRow}>
+                  <Pressable
+                    style={styles.actionBtn}
+                    onPress={() => setSelectedId(item.id)}>
+                    <Feather name="info" size={18} color={colors.primary} />
+                  </Pressable>
+                  <Pressable
+                    style={[styles.actionBtn, !item.lastLocation && {opacity: 0.3}]}
+                    disabled={!item.lastLocation}
+                    onPress={() => {
+                      const loc = item.lastLocation;
+                      if (!loc) return;
+                      const query = Number.isFinite(loc.lat) && Number.isFinite(loc.lng)
+                        ? `${loc.lat},${loc.lng}`
+                        : encodeURIComponent(formatAddress(item));
+                      const url = `https://www.google.com/maps/search/?api=1&query=${query}`;
+                      void Linking.openURL(url);
+                    }}>
+                    <Feather name="map-pin" size={18} color={colors.primary} />
+                  </Pressable>
+                </View>
               </View>
-              <View style={styles.iconRow}>
-                <Pressable
-                  style={styles.iconBtn}
-                  onPress={() => {
-                    // eslint-disable-next-line no-console
-                    console.log('Availability user data', item);
-                    setSelectedId(item.id);
-                  }}>
-                  <Feather name="eye" size={16} color={colors.text} />
-                </Pressable>
-                <Pressable
-                  style={styles.iconBtn}
-                  disabled={!item.lastLocation}
-                  onPress={() => {
-                    const loc = item.lastLocation;
-                    if (!loc) return;
-                    const query = Number.isFinite(loc.lat) && Number.isFinite(loc.lng)
-                      ? `${loc.lat},${loc.lng}`
-                      : encodeURIComponent(formatAddress(item));
-                    const url = `https://www.google.com/maps/search/?api=1&query=${query}`;
-                    void Linking.openURL(url);
-                  }}>
-                  <Feather name="map" size={16} color={colors.text} />
-                </Pressable>
-              </View>
+              {item.lastLocation?.addressLine && (
+                <View style={styles.locationFooter}>
+                  <Feather name="map" size={10} color={colors.muted} />
+                  <Text style={styles.locationText} numberOfLines={1}>
+                    {item.lastLocation.addressLine}
+                  </Text>
+                </View>
+              )}
             </View>
-          </View>
-        )}
+          );
+        }}
       />
 
       <Modal
         transparent
         visible={!!selectedId}
-        animationType="fade"
+        animationType="slide"
         onRequestClose={() => setSelectedId(null)}>
-        <Pressable style={styles.modalBackdrop} onPress={() => setSelectedId(null)}>
+        <View style={styles.modalOverlay}>
+          <Pressable style={styles.modalSpacer} onPress={() => setSelectedId(null)} />
           {(() => {
             const selected = selectedRemote ?? rows.find(r => r.id === selectedId);
             if (!selected) return null;
             return (
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>{selected?.name}</Text>
-            <Text style={styles.modalText}>{selected?.email}</Text>
-            <View style={styles.modalRow}>
-              <Feather name="map-pin" size={16} color={colors.muted} />
-              <View style={{flex: 1}}>
-                <Text style={styles.modalLabel}>Address</Text>
-                <Text
-                  style={[
-                    styles.modalValue,
-                    selected && !activeIds.has(selected.id) && styles.modalTextMuted,
-                  ]}>
-                  {formatAddress(selected)}
-                </Text>
+              <View style={styles.modalContent}>
+                <View style={styles.modalHeader}>
+                  <View style={styles.modalHandle} />
+                </View>
+                
+                <View style={styles.modalBody}>
+                  <View style={styles.modalTitleRow}>
+                    <View style={styles.modalAvatar}>
+                      <Text style={styles.modalAvatarText}>{selected.name[0].toUpperCase()}</Text>
+                    </View>
+                    <View style={{flex: 1}}>
+                      <Text style={styles.modalTitle}>{selected.name}</Text>
+                      <Text style={styles.modalSub}>{selected.email}</Text>
+                    </View>
+                    <View style={[styles.statusBadge, {backgroundColor: activeIds.has(selected.id) ? 'rgba(74,222,128,0.1)' : 'rgba(148,163,184,0.1)'}]}>
+                      <Text style={[styles.statusBadgeText, {color: activeIds.has(selected.id) ? '#4ade80' : colors.muted}]}>
+                        {activeIds.has(selected.id) ? 'ONLINE' : 'OFFLINE'}
+                      </Text>
+                    </View>
+                  </View>
+
+                  <View style={styles.detailSection}>
+                    <View style={styles.detailItem}>
+                      <View style={styles.detailIconWrap}>
+                        <Feather name="map-pin" size={16} color={colors.primary} />
+                      </View>
+                      <View style={{flex: 1}}>
+                        <Text style={styles.detailLabel}>Last Known Address</Text>
+                        <Text style={styles.detailValue}>{formatAddress(selected)}</Text>
+                      </View>
+                    </View>
+
+                    {selected.lastLocation?.lat && (
+                      <View style={styles.detailItem}>
+                        <View style={styles.detailIconWrap}>
+                          <Feather name="compass" size={16} color={colors.primary} />
+                        </View>
+                        <View style={{flex: 1}}>
+                          <Text style={styles.detailLabel}>Coordinates</Text>
+                          <Text style={styles.detailValue}>
+                            {selected.lastLocation.lat.toFixed(6)}, {selected.lastLocation.lng.toFixed(6)}
+                          </Text>
+                        </View>
+                      </View>
+                    )}
+                  </View>
+
+                  <Pressable style={styles.closeBtn} onPress={() => setSelectedId(null)}>
+                    <Text style={styles.closeBtnText}>Dismiss</Text>
+                  </Pressable>
+                </View>
               </View>
-            </View>
-            <Pressable style={styles.modalBtn} onPress={() => setSelectedId(null)}>
-              <Text style={styles.modalBtnText}>Close</Text>
-            </Pressable>
-          </View>
             );
           })()}
-        </Pressable>
+        </View>
       </Modal>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  section: {marginTop: 6, color: colors.muted, fontWeight: '800'},
-  headerRow: {marginTop: 10, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'},
-  filterRow: {flexDirection: 'row'},
-  filterBtn: {
+  headerArea: {marginTop: 10, marginBottom: 20},
+  filterContainer: {
     flexDirection: 'row',
-    alignItems: 'center',
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.border,
-    marginLeft: 8,
+    backgroundColor: 'rgba(31,42,68,0.3)',
+    borderRadius: 12,
+    padding: 4,
+    marginBottom: 20,
   },
-  filterBtnActive: {backgroundColor: colors.primary, borderColor: colors.primary},
-  filterText: {marginLeft: 6, color: colors.text, fontSize: 12, fontWeight: '700'},
-  filterTextActive: {color: '#0f172a'},
-  row: {
-    borderRadius: 14,
-    padding: 12,
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  rowTop: {flexDirection: 'row', alignItems: 'center'},
-  h: {color: colors.text, fontWeight: '900', fontSize: 16},
-  p: {color: colors.muted, marginTop: 4},
-  iconRow: {flexDirection: 'row', marginLeft: 10},
-  iconBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.border,
-    marginLeft: 6,
-  },
-  modalBackdrop: {
+  filterPill: {
     flex: 1,
-    backgroundColor: 'rgba(2,6,23,0.6)',
-    justifyContent: 'center',
-    padding: 20,
-  },
-  modalCard: {
-    backgroundColor: colors.card,
-    borderRadius: 16,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  modalTitle: {color: colors.text, fontSize: 18, fontWeight: '900'},
-  modalText: {color: colors.muted, marginTop: 6},
-  modalTextMuted: {color: '#94a3b8'},
-  modalRow: {flexDirection: 'row', alignItems: 'center', marginTop: 8},
-  modalLabel: {color: colors.muted, fontSize: 12, marginLeft: 8},
-  modalValue: {color: colors.text, marginLeft: 8, marginTop: 2, lineHeight: 18},
-  modalBtn: {
-    marginTop: 12,
-    backgroundColor: colors.primary,
-    borderRadius: 10,
     paddingVertical: 8,
     alignItems: 'center',
+    borderRadius: 8,
   },
-  modalBtnText: {color: '#0f172a', fontWeight: '800'},
+  filterPillActive: {
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  filterPillText: {color: colors.muted, fontSize: 13, fontWeight: '700'},
+  filterPillTextActive: {color: colors.text},
+  
+  row: {
+    borderRadius: 18,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    overflow: 'hidden',
+  },
+  rowMain: {
+    padding: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  statusIndicator: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    marginRight: 14,
+  },
+  userName: {color: colors.text, fontSize: 15, fontWeight: '800'},
+  userEmail: {color: colors.muted, fontSize: 12, marginTop: 2},
+  actionRow: {flexDirection: 'row', gap: 10},
+  actionBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+    backgroundColor: 'rgba(31,42,68,0.5)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  locationFooter: {
+    backgroundColor: 'rgba(15,23,42,0.3)',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(31,42,68,0.5)',
+  },
+  locationText: {color: colors.muted, fontSize: 11, flex: 1},
+
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(2,6,23,0.85)',
+    justifyContent: 'flex-end',
+  },
+  modalSpacer: {flex: 1},
+  modalContent: {
+    backgroundColor: colors.bg,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingBottom: 40,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  modalHeader: {
+    alignItems: 'center',
+    paddingVertical: 12,
+  },
+  modalHandle: {
+    width: 40,
+    height: 4,
+    backgroundColor: colors.border,
+    borderRadius: 2,
+  },
+  modalBody: {paddingHorizontal: 24},
+  modalTitleRow: {flexDirection: 'row', alignItems: 'center', gap: 16, marginBottom: 30},
+  modalAvatar: {
+    width: 56,
+    height: 56,
+    borderRadius: 20,
+    backgroundColor: 'rgba(96,165,250,0.1)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(96,165,250,0.2)',
+  },
+  modalAvatarText: {color: colors.primary, fontSize: 24, fontWeight: '900'},
+  modalTitle: {color: colors.text, fontSize: 20, fontWeight: '900'},
+  modalSub: {color: colors.muted, fontSize: 14, marginTop: 2},
+  statusBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  statusBadgeText: {fontSize: 10, fontWeight: '900'},
+  
+  detailSection: {
+    backgroundColor: colors.card,
+    borderRadius: 20,
+    padding: 20,
+    borderWidth: 1,
+    borderColor: colors.border,
+    gap: 20,
+    marginBottom: 30,
+  },
+  detailItem: {flexDirection: 'row', gap: 16, alignItems: 'center'},
+  detailIconWrap: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: 'rgba(15,23,42,0.5)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  detailLabel: {color: colors.muted, fontSize: 11, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5},
+  detailValue: {color: colors.text, fontSize: 14, fontWeight: '600', marginTop: 4, lineHeight: 20},
+  
+  closeBtn: {
+    backgroundColor: 'rgba(31,42,68,0.5)',
+    paddingVertical: 16,
+    borderRadius: 16,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  closeBtnText: {color: colors.text, fontWeight: '800', fontSize: 15},
 });
+

@@ -1,9 +1,9 @@
-import React, {useEffect, useMemo, useState} from 'react';
-import {FlatList, Pressable, StyleSheet, Text, View} from 'react-native';
+import React, {useEffect, useMemo, useRef, useState} from 'react';
+import {Animated, Easing, FlatList, StyleSheet, Text, View} from 'react-native';
 import Feather from 'react-native-vector-icons/Feather';
 
 import {activeTimersCol, timerSessionsCol, usersCol} from '../../firebase/firestoreRefs';
-import {Screen} from '../../ui/components';
+import {Screen, Title, Body} from '../../ui/components';
 import {colors} from '../../ui/navTheme';
 import {formatHms} from '../../services/timeFormat';
 
@@ -24,6 +24,17 @@ export function AdminDashboardScreen() {
   const [totalSeconds, setTotalSeconds] = useState<number>(0);
   const [userLocations, setUserLocations] = useState<UserLocationRow[]>([]);
   const [sessionCount, setSessionCount] = useState<number>(0);
+  
+  const pulseAnim = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulseAnim, {toValue: 1.2, duration: 1500, easing: Easing.inOut(Easing.sin), useNativeDriver: true}),
+        Animated.timing(pulseAnim, {toValue: 1, duration: 1500, easing: Easing.inOut(Easing.sin), useNativeDriver: true}),
+      ])
+    ).start();
+  }, []);
 
   useEffect(() => {
     const unsub = activeTimersCol().onSnapshot(snap => {
@@ -117,65 +128,66 @@ export function AdminDashboardScreen() {
       <FlatList
         data={active}
         keyExtractor={i => i.id}
-        contentContainerStyle={{paddingBottom: 24}}
-        ItemSeparatorComponent={() => <View style={{height: 10}} />}
+        contentContainerStyle={{paddingBottom: 40}}
+        ItemSeparatorComponent={() => <View style={{height: 12}} />}
         ListHeaderComponent={
           <>
             <View style={styles.header}>
-              <View style={styles.headerTop}>
-                <View style={styles.headerTitleBlock}>
-                  <Text style={styles.title}>Admin Dashboard</Text>
-                  <Text style={styles.subtitle}>
-                    Live workforce activity and performance insights.
-                  </Text>
-                </View>
+              <Title>Admin Overview</Title>
+              <Body>Live workforce activity and performance insights.</Body>
+            </View>
+
+            <View style={styles.summaryGrid}>
+              <View style={styles.gridRow}>
+                <StatCard
+                  title="Total Users"
+                  value={String(totalUsers)}
+                  icon="users"
+                  tone="blue"
+                  trend={totalUsers > 0 ? '+6%' : '—'}
+                />
+                <StatCard
+                  title="Active Now"
+                  value={String(activeCount)}
+                  icon="activity"
+                  tone="green"
+                  trend={`${activePct}%`}
+                />
               </View>
-              <View style={styles.filterRow} />
+              <View style={styles.gridRow}>
+                <StatCard
+                  title="Tracked (200)"
+                  value={formatHms(totalSeconds)}
+                  icon="clock"
+                  tone="purple"
+                  trend={sessionCount > 0 ? formatHms(avgSessionSec) : '—'}
+                />
+                <StatCard
+                  title="Locations"
+                  value={`${usersWithLocation.length}`}
+                  icon="map-pin"
+                  tone="orange"
+                  trend={`${locationPct}%`}
+                />
+              </View>
             </View>
 
-            <View style={styles.summaryList}>
-              <StatCard
-                title="Total users"
-                value={String(totalUsers)}
-                icon="users"
-                tone="blue"
-                trend={totalUsers > 0 ? '+6%' : '—'}
-                caption="All onboarded users"
-              />
-              <StatCard
-                title="Active now"
-                value={String(activeCount)}
-                icon="activity"
-                tone="green"
-                trend={activePct >= 50 ? '+12%' : '-4%'}
-                caption="Currently tracking time"
-              />
-              <StatCard
-                title="Tracked (last 200)"
-                value={formatHms(totalSeconds)}
-                icon="clock"
-                tone="purple"
-                trend={sessionCount > 0 ? `Avg ${formatHms(avgSessionSec)}` : '—'}
-                caption="Sum of recent sessions"
-              />
-              <StatCard
-                title="Live locations"
-                value={`${usersWithLocation.length}`}
-                icon="map-pin"
-                tone="orange"
-                trend={locationPct >= 60 ? '+3%' : '-5%'}
-                caption="Reporting location"
-              />
+            <View style={styles.listHeaderArea}>
+              <Text style={styles.listTitle}>Live Tracking</Text>
+              <View style={styles.activePill}>
+                <Animated.View style={[styles.pulseDot, {transform: [{scale: pulseAnim}]}]} />
+                <Text style={styles.activePillText}>{activeCount} Active</Text>
+              </View>
             </View>
-
-            <Text style={styles.section}>Active timers</Text>
-            <Text style={styles.sectionSub}>Live tracking sessions</Text>
           </>
         }
         ListEmptyComponent={
           <View style={styles.emptyCard}>
+            <View style={styles.emptyIconWrap}>
+              <Feather name="clock" size={32} color={colors.border} />
+            </View>
             <Text style={styles.emptyTitle}>No active timers</Text>
-            <Text style={styles.emptySub}>Users will appear here when they start tracking.</Text>
+            <Text style={styles.emptySub}>User sessions will appear here in real-time.</Text>
           </View>
         }
         renderItem={({item}) => {
@@ -183,35 +195,35 @@ export function AdminDashboardScreen() {
           return (
             <View style={styles.row}>
               <View style={styles.rowTop}>
+                <View style={styles.userIconWrap}>
+                  <Feather name="user" size={18} color={colors.primary} />
+                </View>
                 <View style={{flex: 1}}>
                   <Text style={styles.h}>{item.userName}</Text>
-                  <Text style={styles.rowSub}>Updated {formatAge(item.location?.updatedAtMs)}</Text>
+                  <Text style={styles.rowSub}>Last update: {formatAge(item.location?.updatedAtMs)}</Text>
                 </View>
-                <Text style={styles.badge}>Running</Text>
+                <View style={styles.liveBadge}>
+                  <Text style={styles.liveBadgeText}>LIVE</Text>
+                </View>
               </View>
+              
               <View style={styles.rowMeta}>
-                <View style={styles.metaCard}>
-                  <Text style={styles.metaLabel}>Duration</Text>
-                  <Text style={styles.metaValue}>{formatHms(elapsedSec)}</Text>
+                <View style={styles.metaItem}>
+                  <Feather name="clock" size={12} color={colors.muted} />
+                  <Text style={styles.metaValueText}>{formatHms(elapsedSec)}</Text>
                 </View>
-                <View style={styles.metaCard}>
-                  <Text style={styles.metaLabel}>Location</Text>
-                  <Text style={styles.metaValue} numberOfLines={2}>
+                <View style={[styles.metaItem, {flex: 2}]}>
+                  <Feather name="map-pin" size={12} color={colors.muted} />
+                  <Text style={styles.metaValueText} numberOfLines={1}>
                     {formatAddressOrLatLng(item.location)}
                   </Text>
                 </View>
-                <View style={styles.metaCard}>
-                  <Text style={styles.metaLabel}>Accuracy</Text>
-                  <Text style={styles.metaValue}>
-                    {item.location?.accuracy ? `${item.location.accuracy.toFixed(1)} m` : '—'}
-                  </Text>
-                </View>
               </View>
-              {!!item.location && (
-                <View style={styles.metaFoot}>
-                  <Text style={styles.metaInline}>
-                    Lat: {item.location.lat.toFixed(6)} · Lng: {item.location.lng.toFixed(6)}
-                  </Text>
+              
+              {item.location?.accuracy && (
+                <View style={styles.accuracyBar}>
+                  <View style={[styles.accuracyFill, {width: Math.max(10, Math.min(100, (100 - item.location.accuracy) * 1.5)) + '%'}]} />
+                  <Text style={styles.accuracyText}>Accuracy: {item.location.accuracy.toFixed(1)}m</Text>
                 </View>
               )}
             </View>
@@ -228,126 +240,165 @@ function StatCard({
   icon,
   tone,
   trend,
-  caption,
 }: {
   title: string;
   value: string;
   icon: string;
   tone: 'blue' | 'green' | 'purple' | 'orange';
   trend: string;
-  caption: string;
 }) {
-  const toneMap = {
-    blue: '#38bdf8',
-    green: '#22c55e',
-    purple: '#a78bfa',
-    orange: '#f59e0b',
-  } as const;
+  const toneColors = {
+    blue: {bg: 'rgba(96,165,250,0.1)', icon: colors.primary},
+    green: {bg: 'rgba(74,222,128,0.1)', icon: '#4ade80'},
+    purple: {bg: 'rgba(167,139,250,0.1)', icon: '#a78bfa'},
+    orange: {bg: 'rgba(245,158,11,0.1)', icon: '#f59e0b'},
+  };
+  
+  const current = toneColors[tone];
+
   return (
     <View style={styles.statCard}>
-      <View style={styles.statHeaderRow}>
-        <View style={[styles.statIcon, {backgroundColor: `${toneMap[tone]}1f`}]}>
-          <Feather name={icon as any} size={16} color={toneMap[tone]} />
-        </View>
-        <Text style={styles.statTitle}>{title}</Text>
+      <View style={[styles.statIconWrap, {backgroundColor: current.bg}]}>
+        <Feather name={icon as any} size={16} color={current.icon} />
       </View>
-      <View style={styles.statValueRow}>
-        <Text style={styles.statValue}>{value}</Text>
-        <View style={styles.statTrendPill}>
-          <Text style={styles.statTrendText}>{trend}</Text>
-        </View>
+      <Text style={styles.statLabel}>{title}</Text>
+      <Text style={styles.statValue}>{value}</Text>
+      <View style={styles.statTrendWrap}>
+        <Text style={styles.statTrendText}>{trend}</Text>
       </View>
-      <Text style={styles.statCaption}>{caption}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  header: {marginTop: 6},
-  headerTop: {flexDirection: 'row', alignItems: 'center'},
-  headerTitleBlock: {flex: 1},
-  title: {fontSize: 22, fontWeight: '900', color: colors.text},
-  subtitle: {color: colors.muted, marginTop: 4, lineHeight: 18},
-  filterRow: {height: 0},
-  section: {marginTop: 10, color: colors.muted, fontWeight: '800'},
-  sectionSub: {color: colors.muted, marginTop: 4, marginBottom: 6},
-  summaryList: {marginTop: 14},
+  header: {marginTop: 10, marginBottom: 24},
+  summaryGrid: {marginBottom: 24},
+  gridRow: {flexDirection: 'row', gap: 12, marginBottom: 12},
   statCard: {
+    flex: 1,
+    backgroundColor: colors.card,
+    borderRadius: 16,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  statIconWrap: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 12,
+  },
+  statLabel: {color: colors.muted, fontSize: 11, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5},
+  statValue: {color: colors.text, fontSize: 20, fontWeight: '900', marginTop: 4},
+  statTrendWrap: {marginTop: 8},
+  statTrendText: {color: colors.primary, fontSize: 11, fontWeight: '800'},
+  
+  listHeaderArea: {
+    flexDirection: 'row', 
+    alignItems: 'center', 
+    justifyContent: 'space-between',
+    marginBottom: 14,
+    marginTop: 10,
+  },
+  listTitle: {color: colors.text, fontSize: 16, fontWeight: '800'},
+  activePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(74,222,128,0.1)',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: 'rgba(74,222,128,0.2)',
+  },
+  pulseDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#4ade80',
+    marginRight: 6,
+  },
+  activePillText: {color: '#4ade80', fontSize: 11, fontWeight: '800'},
+  
+  row: {
     borderRadius: 16,
     padding: 16,
     backgroundColor: colors.card,
     borderWidth: 1,
     borderColor: colors.border,
-    marginBottom: 12,
   },
-  statHeaderRow: {flexDirection: 'row', alignItems: 'center'},
-  statIcon: {
+  rowTop: {flexDirection: 'row', alignItems: 'center', marginBottom: 12},
+  userIconWrap: {
     width: 36,
     height: 36,
-    borderRadius: 12,
+    borderRadius: 10,
+    backgroundColor: 'rgba(31,42,68,0.5)',
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 10,
+    marginRight: 12,
   },
-  statTitle: {color: colors.muted, fontSize: 12, fontWeight: '700'},
-  statValueRow: {marginTop: 10, flexDirection: 'row', alignItems: 'center'},
-  statValue: {color: colors.text, fontWeight: '900', fontSize: 22, marginRight: 10},
-  statTrendPill: {
-    borderRadius: 999,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    backgroundColor: 'rgba(34,197,94,0.14)',
-  },
-  statTrendText: {color: '#22c55e', fontWeight: '800', fontSize: 11},
-  statCaption: {color: colors.muted, fontSize: 11, marginTop: 6},
-  row: {
-    borderRadius: 14,
-    padding: 14,
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  rowTop: {flexDirection: 'row', alignItems: 'center'},
-  rowSub: {color: colors.muted, marginTop: 4},
-  rowMeta: {marginTop: 12, flexDirection: 'row', flexWrap: 'wrap', gap: 10},
-  metaCard: {
-    borderRadius: 12,
-    padding: 12,
-    backgroundColor: 'rgba(15,23,42,0.35)',
-    borderWidth: 1,
-    borderColor: colors.border,
-    flexBasis: '48%',
-    flexGrow: 1,
-  },
-  metaLabel: {color: colors.muted, fontSize: 11, letterSpacing: 0.4},
-  metaValue: {color: colors.text, fontWeight: '700', marginTop: 6, lineHeight: 18},
-  h: {color: colors.text, fontWeight: '900', fontSize: 16},
-  badge: {
-    color: '#22c55e',
-    fontSize: 12,
-    fontWeight: '700',
-    backgroundColor: 'rgba(34,197,94,0.12)',
+  h: {color: colors.text, fontWeight: '800', fontSize: 15},
+  rowSub: {color: colors.muted, fontSize: 11, marginTop: 2},
+  liveBadge: {
+    backgroundColor: 'rgba(74,222,128,0.1)',
     paddingHorizontal: 8,
     paddingVertical: 2,
-    borderRadius: 999,
+    borderRadius: 6,
   },
-  metaFoot: {
-    marginTop: 10,
-    borderRadius: 10,
-    paddingVertical: 6,
+  liveBadgeText: {color: '#4ade80', fontSize: 10, fontWeight: '900'},
+  
+  rowMeta: {flexDirection: 'row', gap: 12, marginBottom: 12},
+  metaItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(15,23,42,0.3)',
     paddingHorizontal: 10,
-    backgroundColor: 'rgba(148,163,184,0.12)',
-    alignSelf: 'flex-start',
+    paddingVertical: 6,
+    borderRadius: 8,
+    gap: 6,
+    flex: 1,
   },
-  metaInline: {color: colors.muted, fontSize: 12},
+  metaValueText: {color: colors.text, fontSize: 12, fontWeight: '600'},
+  
+  accuracyBar: {
+    height: 18,
+    backgroundColor: 'rgba(15,23,42,0.5)',
+    borderRadius: 4,
+    overflow: 'hidden',
+    justifyContent: 'center',
+    paddingHorizontal: 8,
+  },
+  accuracyFill: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(96,165,250,0.15)',
+  },
+  accuracyText: {color: colors.muted, fontSize: 10, fontWeight: '700'},
+
   emptyCard: {
-    marginTop: 12,
-    borderRadius: 14,
-    padding: 16,
+    marginTop: 20,
+    alignItems: 'center',
+    padding: 40,
     backgroundColor: colors.card,
+    borderRadius: 20,
     borderWidth: 1,
     borderColor: colors.border,
+    borderStyle: 'dashed',
   },
-  emptyTitle: {color: colors.text, fontWeight: '800'},
-  emptySub: {color: colors.muted, marginTop: 6},
+  emptyIconWrap: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: 'rgba(31,42,68,0.3)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 16,
+  },
+  emptyTitle: {color: colors.text, fontSize: 16, fontWeight: '800'},
+  emptySub: {color: colors.muted, marginTop: 8, fontSize: 13, textAlign: 'center'},
 });
+

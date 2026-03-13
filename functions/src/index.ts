@@ -136,7 +136,7 @@ export const notifyAdminsOnTimerEvents = onDocumentCreated(
       tokens,
       notification: {title, body},
       data: {type},
-      android: {priority: 'high'},
+      android: {priority: 'high', notification: {clickAction: 'OPEN_APP'}},
       apns: {headers: {'apns-priority': '10'}},
     });
   }
