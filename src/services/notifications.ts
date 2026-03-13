@@ -19,7 +19,7 @@ export function ensureNotificationChannels() {
   PushNotification.createChannel(
     {
       channelId: TIMER_CHANNEL_ID,
-      channelName: 'Timer Running',
+      channelName: 'Work Timer',
       importance: Importance.HIGH,
       vibrate: false,
       playSound: false,
@@ -43,9 +43,9 @@ export function showOrUpdateTimerNotification(elapsedText: string) {
   PushNotification.localNotification({
     channelId: TIMER_CHANNEL_ID,
     id: '99',
-    title: 'Timer Running',
-    message: `${elapsedText} • Tap to open`,
-    subText: 'Tracking time',
+    title: 'Work timer is running',
+    message: `${elapsedText} • We are tracking time & location`,
+    subText: 'Tap to open',
     ongoing: true,
     autoCancel: false,
     priority: 'high',

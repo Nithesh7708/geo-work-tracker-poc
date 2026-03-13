@@ -6,6 +6,8 @@ buildscript {
         targetSdkVersion = 35
         ndkVersion = "27.1.12297006"
         kotlinVersion = "1.9.22"
+        googlePlayServicesVersion = "21.0.1"
+        googlePlayServicesLocationVersion = "21.0.1"
     }
     repositories {
         google()
@@ -21,6 +23,14 @@ buildscript {
 }
 
 apply plugin: "com.facebook.react.rootproject"
+
+allprojects {
+    configurations.all {
+        resolutionStrategy {
+            force "com.google.android.gms:play-services-location:${rootProject.ext.googlePlayServicesLocationVersion}"
+        }
+    }
+}
 
 // Workaround for newer NDK/Clang warnings being treated as errors by some native deps.
 subprojects { subproject ->

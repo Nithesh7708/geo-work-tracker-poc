@@ -1,5 +1,5 @@
-import React, {useEffect, useState} from 'react';
-import {Alert, FlatList, StyleSheet, Text, View} from 'react-native';
+import React, {useEffect, useMemo, useState} from 'react';
+import {Alert, FlatList, Pressable, StyleSheet, Text, View} from 'react-native';
 import functions from '@react-native-firebase/functions';
 import Feather from 'react-native-vector-icons/Feather';
 
@@ -11,6 +11,7 @@ import type {UserProfile} from '../../types/models';
 export function UserManagementScreen() {
   const [rows, setRows] = useState<UserProfile[]>([]);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [filter, setFilter] = useState<'available' | 'unavailable'>('available');
 
   const [newName, setNewName] = useState('');
   const [newEmail, setNewEmail] = useState('');
@@ -80,6 +81,10 @@ export function UserManagementScreen() {
     }
   }
 
+  const filteredRows = useMemo(() => {
+    return rows.filter(r => (filter === 'available' ? r.active : !r.active));
+  }, [rows, filter]);
+
   return (
     <Screen>
       <View style={styles.card}>
@@ -100,9 +105,29 @@ export function UserManagementScreen() {
         />
       </View>
 
-      <Text style={styles.section}>All users</Text>
+      <View style={styles.headerRow}>
+        <Text style={styles.section}>Users</Text>
+        <View style={styles.filterRow}>
+          <Pressable
+            style={[styles.filterBtn, filter === 'available' && styles.filterBtnActive]}
+            onPress={() => setFilter('available')}>
+            <Feather name="check-circle" size={14} color={filter === 'available' ? '#0f172a' : colors.text} />
+            <Text style={[styles.filterText, filter === 'available' && styles.filterTextActive]}>
+              Available
+            </Text>
+          </Pressable>
+          <Pressable
+            style={[styles.filterBtn, filter === 'unavailable' && styles.filterBtnActive]}
+            onPress={() => setFilter('unavailable')}>
+            <Feather name="slash" size={14} color={filter === 'unavailable' ? '#0f172a' : colors.text} />
+            <Text style={[styles.filterText, filter === 'unavailable' && styles.filterTextActive]}>
+              Unavailable
+            </Text>
+          </Pressable>
+        </View>
+      </View>
       <FlatList
-        data={rows}
+        data={filteredRows}
         keyExtractor={r => r.uid}
         contentContainerStyle={{paddingTop: 10}}
         ItemSeparatorComponent={() => <View style={{height: 10}} />}
@@ -160,6 +185,25 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   section: {marginTop: 6, color: colors.muted, fontWeight: '800'},
+  headerRow: {marginTop: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'},
+  filterRow: {flexDirection: 'row'},
+  filterBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    marginLeft: 8,
+  },
+  filterBtnActive: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
+  filterText: {marginLeft: 6, color: colors.text, fontSize: 12, fontWeight: '700'},
+  filterTextActive: {color: '#0f172a'},
   row: {
     borderRadius: 14,
     padding: 14,

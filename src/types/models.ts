@@ -23,5 +23,4 @@ export type TimerSession = {
   durationSec: number;
 };
 
-export type ActivityLogType = 'TIMER_STARTED' | 'TIMER_STOPPED' | 'LOGIN' | 'LOGOUT';
-
+export type ActivityLogType = 'TIMER_STARTED' | 'TIMER_STOPPED' | 'TIMER_KILLED' | 'LOGIN' | 'LOGOUT';

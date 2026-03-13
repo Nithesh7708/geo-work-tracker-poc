@@ -13,7 +13,7 @@ async function timerTask(taskData: TimerTaskData) {
   while (BackgroundService.isRunning()) {
     const elapsedSeconds = Math.max(0, Math.floor((Date.now() - startMs) / 1000));
     await BackgroundService.updateNotification({
-      taskDesc: `${formatHms(elapsedSeconds)} • Tap to open`,
+      taskDesc: `${formatHms(elapsedSeconds)} • Tracking time & location`,
     } as any);
     await sleep(1000);
   }
@@ -27,8 +27,8 @@ export async function startTimerForegroundService(startMs: number) {
   runningStartMs = startMs;
   const options = {
     taskName: 'TimerRunning',
-    taskTitle: 'Timer Running',
-    taskDesc: '00:00:00 • Tap to open',
+    taskTitle: 'Work timer is running',
+    taskDesc: '00:00:00 • Tracking time & location',
     taskIcon: {name: 'ic_launcher', type: 'mipmap'},
     color: '#2563eb',
     linkingURI: '',

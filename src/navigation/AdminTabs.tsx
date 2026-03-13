@@ -6,7 +6,6 @@ import {Pressable} from 'react-native';
 import {AdminDashboardScreen} from '../screens/admin/AdminDashboardScreen';
 import {UserManagementScreen} from '../screens/admin/UserManagementScreen';
 import {ActivityLogsScreen} from '../screens/admin/ActivityLogsScreen';
-import {OnboardingScreen} from '../screens/admin/OnboardingScreen';
 import {colors} from '../ui/navTheme';
 import {signOut} from '../firebase/authApi';
 
@@ -14,7 +13,6 @@ export type AdminTabParamList = {
   Dashboard: undefined;
   Users: undefined;
   Logs: undefined;
-  Onboarding: undefined;
 };
 
 const Tab = createBottomTabNavigator<AdminTabParamList>();
@@ -56,14 +54,13 @@ export function AdminTabs() {
                 ? 'users'
                 : route.name === 'Logs'
                   ? 'activity'
-                  : 'tool';
+                  : 'grid';
           return <Feather name={name} size={size ?? 20} color={color} />;
         },
       })}>
       <Tab.Screen name="Dashboard" component={AdminDashboardScreen} options={{title: 'Dashboard'}} />
       <Tab.Screen name="Users" component={UserManagementScreen} options={{title: 'Users'}} />
       <Tab.Screen name="Logs" component={ActivityLogsScreen} options={{title: 'Activity'}} />
-      <Tab.Screen name="Onboarding" component={OnboardingScreen} options={{title: 'Setup'}} />
     </Tab.Navigator>
   );
 }
