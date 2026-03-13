@@ -1,22 +1,26 @@
 import React, {useEffect, useMemo, useState} from 'react';
-import {FlatList, Modal, Pressable, StyleSheet, Text, View} from 'react-native';
+import {FlatList, Linking, Modal, Pressable, StyleSheet, Text, View} from 'react-native';
 import Feather from 'react-native-vector-icons/Feather';
-import {useNavigation} from '@react-navigation/native';
 
-import {usersCol} from '../../firebase/firestoreRefs';
+import {activeTimersCol, usersCol} from '../../firebase/firestoreRefs';
 import {Screen} from '../../ui/components';
 import {colors} from '../../ui/navTheme';
 
 type LocationPoint = {
   lat: number;
   lng: number;
+  accuracy?: number;
+  altitude?: number;
+  heading?: number;
   updatedAtMs?: number;
   address?: {
-    display?: string;
-    village?: string;
-    district?: string;
-    state?: string;
-    postcode?: string;
+    line?: string;
+    parts?: {
+      village?: string;
+      district?: string;
+      state?: string;
+      postcode?: string;
+    };
   };
 };
 
@@ -29,10 +33,10 @@ type UserRow = {
 };
 
 export function AvailabilityScreen() {
-  const navigation = useNavigation();
   const [rows, setRows] = useState<UserRow[]>([]);
   const [filter, setFilter] = useState<'available' | 'unavailable'>('available');
   const [selected, setSelected] = useState<UserRow | null>(null);
+  const [activeIds, setActiveIds] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     const unsub = usersCol()
@@ -54,16 +58,46 @@ export function AvailabilityScreen() {
     return unsub;
   }, []);
 
+  useEffect(() => {
+    const unsub = activeTimersCol().onSnapshot(snap => {
+      const next = new Set<string>();
+      snap.forEach(d => next.add(d.id));
+      setActiveIds(next);
+    });
+    return unsub;
+  }, []);
+
   const filteredRows = useMemo(() => {
-    return rows.filter(r => (filter === 'available' ? r.active : !r.active));
-  }, [rows, filter]);
+    return rows.filter(r =>
+      filter === 'available' ? activeIds.has(r.id) : !activeIds.has(r.id),
+    );
+  }, [rows, filter, activeIds]);
 
   function formatAddress(user?: UserRow) {
     const loc = user?.lastLocation;
-    if (!loc || !Number.isFinite(loc.lat) || !Number.isFinite(loc.lng)) return 'No location';
-    const display = loc.address?.display;
-    if (display) return display;
-    return `${loc.lat.toFixed(5)}, ${loc.lng.toFixed(5)}`;
+    if (!loc) return 'No location';
+    if (loc.address?.line) return loc.address.line;
+    if (!Number.isFinite(loc.lat) || !Number.isFinite(loc.lng)) return 'No location';
+    return formatLatLng(user);
+  }
+
+  function formatLatLng(user?: UserRow) {
+    const loc = user?.lastLocation;
+    if (!loc || !Number.isFinite(loc.lat) || !Number.isFinite(loc.lng)) return 'No coords';
+    return `${loc.lat.toFixed(6)}, ${loc.lng.toFixed(6)}`;
+  }
+
+  function formatAddressParts(user?: UserRow) {
+    const parts = user?.lastLocation?.address?.parts;
+    if (!parts) return '';
+    return [
+      parts.village && `Village: ${parts.village}`,
+      parts.district && `District: ${parts.district}`,
+      parts.state && `State: ${parts.state}`,
+      parts.postcode && `PIN: ${parts.postcode}`,
+    ]
+      .filter(Boolean)
+      .join(' · ');
   }
 
   return (
@@ -116,12 +150,16 @@ export function AvailabilityScreen() {
                 </Pressable>
                 <Pressable
                   style={styles.iconBtn}
-                  onPress={() =>
-                    navigation.navigate('AdminUserMap' as never, {
-                      uid: item.id,
-                      name: item.name,
-                    } as never)
-                  }>
+                  disabled={!item.lastLocation}
+                  onPress={() => {
+                    const loc = item.lastLocation;
+                    if (!loc) return;
+                    const query = Number.isFinite(loc.lat) && Number.isFinite(loc.lng)
+                      ? `${loc.lat},${loc.lng}`
+                      : encodeURIComponent(formatAddress(item));
+                    const url = `https://www.google.com/maps/search/?api=1&query=${query}`;
+                    void Linking.openURL(url);
+                  }}>
                   <Feather name="map" size={16} color={colors.text} />
                 </Pressable>
               </View>
@@ -137,8 +175,26 @@ export function AvailabilityScreen() {
             <Text style={styles.modalText}>{selected?.email}</Text>
             <View style={styles.modalRow}>
               <Feather name="map-pin" size={16} color={colors.muted} />
-              <Text style={styles.modalText}>{formatAddress(selected)}</Text>
+              <Text
+                style={[
+                  styles.modalText,
+                  selected && !activeIds.has(selected.id) && styles.modalTextMuted,
+                ]}>
+                {formatAddress(selected)}
+              </Text>
             </View>
+            {!!formatAddressParts(selected) && (
+              <View style={styles.modalRow}>
+                <Feather name="map" size={16} color={colors.muted} />
+                <Text
+                  style={[
+                    styles.modalText,
+                    selected && !activeIds.has(selected.id) && styles.modalTextMuted,
+                  ]}>
+                  {formatAddressParts(selected)}
+                </Text>
+              </View>
+            )}
             <Pressable style={styles.modalBtn} onPress={() => setSelected(null)}>
               <Text style={styles.modalBtnText}>Close</Text>
             </Pressable>
@@ -204,6 +260,7 @@ const styles = StyleSheet.create({
   },
   modalTitle: {color: colors.text, fontSize: 18, fontWeight: '900'},
   modalText: {color: colors.muted, marginTop: 6},
+  modalTextMuted: {color: '#94a3b8'},
   modalRow: {flexDirection: 'row', alignItems: 'center', marginTop: 8},
   modalBtn: {
     marginTop: 12,
