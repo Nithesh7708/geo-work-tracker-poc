@@ -1,0 +1,35 @@
+buildscript {
+    ext {
+        buildToolsVersion = "35.0.0"
+        minSdkVersion = 23
+        compileSdkVersion = 35
+        targetSdkVersion = 35
+        ndkVersion = "27.1.12297006"
+        kotlinVersion = "1.9.22"
+    }
+    repositories {
+        google()
+        mavenCentral()
+    }
+    dependencies {
+        // Explicit versions to keep AGP/SDK levels compatible with dependencies.
+        classpath("com.android.tools.build:gradle:8.6.1")
+        classpath("com.facebook.react:react-native-gradle-plugin")
+        classpath("com.google.gms:google-services:4.4.2")
+        classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:$kotlinVersion")
+    }
+}
+
+apply plugin: "com.facebook.react.rootproject"
+
+// Workaround for newer NDK/Clang warnings being treated as errors by some native deps.
+subprojects { subproject ->
+    if (subproject.name == "react-native-reanimated") {
+        subproject.afterEvaluate {
+            def cmake = subproject.android?.defaultConfig?.externalNativeBuild?.cmake
+            if (cmake != null) {
+                cmake.arguments "-DCMAKE_CXX_FLAGS=-Wno-error=deprecated-this-capture -Wno-error=vla-cxx-extension"
+            }
+        }
+    }
+}

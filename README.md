@@ -1,8 +1,19 @@
-# Geo Work Tracker (POC)
+# Timer App
 
-Proof of concept repository for a geo-based work tracker.
+React Native timer app (TypeScript).
 
-## Status
+## Prerequisites
 
-Scaffold only (initial commit).
+- Node.js + npm
+- React Native development environment set up for iOS/Android
 
+## Run
+
+- Start Metro: `npm start`
+- Android: `npm run android`
+
+## Scripts
+
+- Lint: `npm run lint`
+- Tests: `npm test`
+- Typecheck: `npm run typecheck`

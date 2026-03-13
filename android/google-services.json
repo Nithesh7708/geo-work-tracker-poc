@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1000078932363",
+    "project_id": "timerapp-tracker",
+    "storage_bucket": "timerapp-tracker.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1000078932363:android:b8632367edd033de50d78e",
+        "android_client_info": {
+          "package_name": "com.timerapp.tracker"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDb6OysssvkYKAIUphy3jr3loPr_FArc70"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
