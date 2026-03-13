@@ -51,6 +51,27 @@ export const adminCreateUser = onCall(async request => {
   return {uid: user.uid};
 });
 
+export const adminDeleteUser = onCall(async request => {
+  const callerUid = requireAuth(request);
+  await requireAdmin(callerUid);
+
+  const {uid} = request.data as {uid: string};
+  if (!uid) throw new HttpsError('invalid-argument', 'Missing uid.');
+  if (uid === callerUid) throw new HttpsError('failed-precondition', 'Cannot delete yourself.');
+
+  await admin.auth().deleteUser(uid);
+
+  const userRef = db.collection('users').doc(uid);
+  const tokensSnap = await userRef.collection('fcmTokens').get();
+  const batch = db.batch();
+  tokensSnap.forEach(t => batch.delete(t.ref));
+  batch.delete(userRef);
+  batch.delete(db.collection('activeTimers').doc(uid));
+  await batch.commit();
+
+  return {ok: true};
+});
+
 export const seedCurrentUserAsAdmin = onCall(async request => {
   const uid = requireAuth(request);
   const existingAdmins = await db

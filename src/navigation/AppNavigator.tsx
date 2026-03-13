@@ -9,11 +9,13 @@ import {AdminTabs} from './AdminTabs';
 import {BlockedScreen} from '../screens/BlockedScreen';
 import {SplashScreen} from '../screens/SplashScreen';
 import {navTheme} from '../ui/navTheme';
+import {AddUserScreen} from '../screens/admin/AddUserScreen';
 
 export type RootStackParamList = {
   Login: undefined;
   User: undefined;
   Admin: undefined;
+  AdminAddUser: undefined;
   Blocked: undefined;
 };
 
@@ -36,7 +38,10 @@ export function AppNavigator() {
         ) : !profile || !isActive ? (
           <Stack.Screen name="Blocked" component={BlockedScreen} />
         ) : role === 'admin' ? (
-          <Stack.Screen name="Admin" component={AdminTabs} />
+          <>
+            <Stack.Screen name="Admin" component={AdminTabs} />
+            <Stack.Screen name="AdminAddUser" component={AddUserScreen} />
+          </>
         ) : (
           <Stack.Screen name="User" component={UserTabs} />
         )}
