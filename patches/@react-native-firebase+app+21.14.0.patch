@@ -1,0 +1,20 @@
+diff --git a/node_modules/@react-native-firebase/app/lib/internal/RNFBNativeEventEmitter.js b/node_modules/@react-native-firebase/app/lib/internal/RNFBNativeEventEmitter.js
+index 2c13e90..3d75eb2 100644
+--- a/node_modules/@react-native-firebase/app/lib/internal/RNFBNativeEventEmitter.js
++++ b/node_modules/@react-native-firebase/app/lib/internal/RNFBNativeEventEmitter.js
+@@ -88,9 +88,14 @@ class RNFBNativeEventEmitter extends NativeEventEmitter {
+   }
+ 
+   removeAllListeners(eventType) {
++    if (!eventType) return;
+     const RNFBAppModule = getReactNativeModule('RNFBAppModule');
+     RNFBAppModule.eventsRemoveListener(eventType, true);
+-    super.removeAllListeners(`rnfb_${eventType}`);
++    try {
++      super.removeAllListeners(`rnfb_${eventType}`);
++    } catch (e) {
++      // Prevent crashing if the underlying RN EventEmitter has no listeners for this key.
++    }
+   }
+ 
+   // This is likely no longer ever called, but it is here for backwards compatibility with RN <= 0.64

@@ -13,13 +13,7 @@ type LocationPoint = {
   lng: number;
   accuracy?: number;
   updatedAtMs?: number;
-  address?: {
-    village?: string;
-    district?: string;
-    state?: string;
-    postcode?: string;
-    display?: string;
-  };
+  addressLine?: string;
 };
 
 type ActiveRow = {id: string; userName: string; startMs: number; location?: LocationPoint};
@@ -139,11 +133,10 @@ export function AdminDashboardScreen() {
     return `${diffHr}h ago`;
   }
 
-  function formatAddress(location?: LocationPoint) {
+  function formatAddressOrLatLng(location?: LocationPoint) {
+    if (location?.addressLine) return location.addressLine;
     if (!location || !Number.isFinite(location.lat) || !Number.isFinite(location.lng))
       return 'No location';
-    const display = location.address?.display;
-    if (display) return display;
     const lat = location.lat.toFixed(5);
     const lng = location.lng.toFixed(5);
     return `${lat}, ${lng}`;
@@ -201,8 +194,25 @@ export function AdminDashboardScreen() {
               <Text style={styles.p}>Duration: {formatHms(elapsedSec)}</Text>
               <View style={styles.inline}>
                 <Feather name="map-pin" size={14} color={colors.muted} />
-                <Text style={styles.pInline}>Address: {formatAddress(item.location)}</Text>
+                <View style={{flex: 1}}>
+                  <Text style={styles.pLabel}>Address</Text>
+                  <Text style={styles.pInline}>{formatAddressOrLatLng(item.location)}</Text>
+                </View>
               </View>
+              {!!item.location && (
+                <Text style={styles.p}>
+                  Lat: {item.location.lat.toFixed(6)} · Lng: {item.location.lng.toFixed(6)}
+                </Text>
+              )}
+              {!!item.location?.accuracy && (
+                <Text style={styles.p}>Accuracy: {item.location.accuracy.toFixed(2)} m</Text>
+              )}
+              {Number.isFinite(item.location?.altitude) && (
+                <Text style={styles.p}>Altitude: {Number(item.location?.altitude).toFixed(1)} m</Text>
+              )}
+              {Number.isFinite(item.location?.heading) && (
+                <Text style={styles.p}>Heading: {Number(item.location?.heading).toFixed(0)}°</Text>
+              )}
               <Text style={styles.p}>Updated: {formatAge(item.location?.updatedAtMs)}</Text>
             </View>
           );
@@ -260,6 +270,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   p: {color: colors.muted, marginTop: 6},
+  pLabel: {color: colors.muted, fontSize: 11},
   inline: {flexDirection: 'row', alignItems: 'center', marginTop: 6},
-  pInline: {color: colors.muted, marginLeft: 6},
+  pInline: {color: colors.text, marginLeft: 6, marginTop: 2, lineHeight: 18},
 });

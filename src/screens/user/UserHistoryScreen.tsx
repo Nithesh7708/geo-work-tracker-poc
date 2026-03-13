@@ -23,21 +23,30 @@ export function UserHistoryScreen() {
     if (!uid) return;
     const unsub = timerSessionsCol()
       .where('uid', '==', uid)
-      .orderBy('endMs', 'desc')
       .limit(50)
-      .onSnapshot(snap => {
-        const next: SessionRow[] = [];
-        snap.forEach(d => {
-          const data = d.data() as any;
-          next.push({
-            id: d.id,
-            startMs: data.startMs,
-            endMs: data.endMs,
-            durationSec: data.durationSec,
+      .onSnapshot(
+        snap => {
+          if (!snap || typeof (snap as any).forEach !== 'function') {
+            setRows([]);
+            return;
+          }
+          const next: SessionRow[] = [];
+          snap.forEach(d => {
+            const data = d.data() as any;
+            next.push({
+              id: d.id,
+              startMs: Number(data.startMs ?? 0),
+              endMs: Number(data.endMs ?? 0),
+              durationSec: Number(data.durationSec ?? 0),
+            });
           });
-        });
-        setRows(next);
-      });
+          next.sort((a, b) => b.endMs - a.endMs);
+          setRows(next);
+        },
+        () => {
+          setRows([]);
+        },
+      );
     return unsub;
   }, [uid]);
 

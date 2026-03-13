@@ -13,8 +13,11 @@ type RouteParams = {uid: string; name: string};
 type LocationPoint = {
   lat: number;
   lng: number;
+  accuracy?: number;
+  altitude?: number;
+  heading?: number;
   updatedAtMs?: number;
-  address?: {display?: string};
+  addressLine?: string;
 };
 
 export function UserLocationScreen() {
@@ -57,7 +60,7 @@ export function UserLocationScreen() {
             <Marker
               coordinate={{latitude: region.latitude, longitude: region.longitude}}
               title={name}
-              description={location?.address?.display || ''}
+              description={location?.addressLine || ''}
             />
           </MapView>
         ) : (
@@ -69,9 +72,24 @@ export function UserLocationScreen() {
 
       {location && (
         <View style={styles.meta}>
+          <Text style={styles.metaLabel}>Address</Text>
           <Text style={styles.metaText}>
-            {location.address?.display || `${location.lat.toFixed(5)}, ${location.lng.toFixed(5)}`}
+            {location.addressLine || `${location.lat.toFixed(5)}, ${location.lng.toFixed(5)}`}
           </Text>
+          <Text style={styles.metaSub}>
+            Lat: {location.lat.toFixed(6)} · Lng: {location.lng.toFixed(6)}
+          </Text>
+          {!!location.accuracy && (
+            <Text style={styles.metaSub}>Accuracy: {location.accuracy.toFixed(2)} m</Text>
+          )}
+          {Number.isFinite(location.altitude) && (
+            <Text style={styles.metaSub}>
+              Altitude: {Number(location.altitude).toFixed(1)} m
+            </Text>
+          )}
+          {Number.isFinite(location.heading) && (
+            <Text style={styles.metaSub}>Heading: {Number(location.heading).toFixed(0)}°</Text>
+          )}
         </View>
       )}
     </Screen>
@@ -101,5 +119,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
   },
+  metaLabel: {color: colors.muted, fontSize: 12},
   metaText: {color: colors.text},
+  metaSub: {color: colors.muted, marginTop: 6},
 });

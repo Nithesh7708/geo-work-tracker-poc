@@ -2,7 +2,7 @@ import React, {useEffect, useMemo, useState} from 'react';
 import {FlatList, Linking, Modal, Pressable, StyleSheet, Text, View} from 'react-native';
 import Feather from 'react-native-vector-icons/Feather';
 
-import {activeTimersCol, usersCol} from '../../firebase/firestoreRefs';
+import {activeTimersCol, userDoc, usersCol} from '../../firebase/firestoreRefs';
 import {Screen} from '../../ui/components';
 import {colors} from '../../ui/navTheme';
 
@@ -13,15 +13,7 @@ type LocationPoint = {
   altitude?: number;
   heading?: number;
   updatedAtMs?: number;
-  address?: {
-    line?: string;
-    parts?: {
-      village?: string;
-      district?: string;
-      state?: string;
-      postcode?: string;
-    };
-  };
+  addressLine?: string;
 };
 
 type UserRow = {
@@ -35,7 +27,8 @@ type UserRow = {
 export function AvailabilityScreen() {
   const [rows, setRows] = useState<UserRow[]>([]);
   const [filter, setFilter] = useState<'available' | 'unavailable'>('available');
-  const [selected, setSelected] = useState<UserRow | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedRemote, setSelectedRemote] = useState<UserRow | null>(null);
   const [activeIds, setActiveIds] = useState<Set<string>>(new Set());
 
   useEffect(() => {
@@ -67,6 +60,28 @@ export function AvailabilityScreen() {
     return unsub;
   }, []);
 
+  useEffect(() => {
+    if (!selectedId) {
+      setSelectedRemote(null);
+      return;
+    }
+    const unsub = userDoc(selectedId).onSnapshot(snap => {
+      if (!snap.exists) {
+        setSelectedRemote(null);
+        return;
+      }
+      const data = snap.data() as any;
+      setSelectedRemote({
+        id: selectedId,
+        name: data.name || data.email || 'User',
+        email: data.email || '',
+        active: data.active !== false,
+        lastLocation: data.lastLocation,
+      });
+    });
+    return unsub;
+  }, [selectedId]);
+
   const filteredRows = useMemo(() => {
     return rows.filter(r =>
       filter === 'available' ? activeIds.has(r.id) : !activeIds.has(r.id),
@@ -76,7 +91,7 @@ export function AvailabilityScreen() {
   function formatAddress(user?: UserRow) {
     const loc = user?.lastLocation;
     if (!loc) return 'No location';
-    if (loc.address?.line) return loc.address.line;
+    if (loc.addressLine) return loc.addressLine;
     if (!Number.isFinite(loc.lat) || !Number.isFinite(loc.lng)) return 'No location';
     return formatLatLng(user);
   }
@@ -85,19 +100,6 @@ export function AvailabilityScreen() {
     const loc = user?.lastLocation;
     if (!loc || !Number.isFinite(loc.lat) || !Number.isFinite(loc.lng)) return 'No coords';
     return `${loc.lat.toFixed(6)}, ${loc.lng.toFixed(6)}`;
-  }
-
-  function formatAddressParts(user?: UserRow) {
-    const parts = user?.lastLocation?.address?.parts;
-    if (!parts) return '';
-    return [
-      parts.village && `Village: ${parts.village}`,
-      parts.district && `District: ${parts.district}`,
-      parts.state && `State: ${parts.state}`,
-      parts.postcode && `PIN: ${parts.postcode}`,
-    ]
-      .filter(Boolean)
-      .join(' · ');
   }
 
   return (
@@ -145,7 +147,13 @@ export function AvailabilityScreen() {
                 <Text style={styles.p}>{item.email}</Text>
               </View>
               <View style={styles.iconRow}>
-                <Pressable style={styles.iconBtn} onPress={() => setSelected(item)}>
+                <Pressable
+                  style={styles.iconBtn}
+                  onPress={() => {
+                    // eslint-disable-next-line no-console
+                    console.log('Availability user data', item);
+                    setSelectedId(item.id);
+                  }}>
                   <Feather name="eye" size={16} color={colors.text} />
                 </Pressable>
                 <Pressable
@@ -168,37 +176,38 @@ export function AvailabilityScreen() {
         )}
       />
 
-      <Modal transparent visible={!!selected} animationType="fade" onRequestClose={() => setSelected(null)}>
-        <Pressable style={styles.modalBackdrop} onPress={() => setSelected(null)}>
+      <Modal
+        transparent
+        visible={!!selectedId}
+        animationType="fade"
+        onRequestClose={() => setSelectedId(null)}>
+        <Pressable style={styles.modalBackdrop} onPress={() => setSelectedId(null)}>
+          {(() => {
+            const selected = selectedRemote ?? rows.find(r => r.id === selectedId);
+            if (!selected) return null;
+            return (
           <View style={styles.modalCard}>
             <Text style={styles.modalTitle}>{selected?.name}</Text>
             <Text style={styles.modalText}>{selected?.email}</Text>
             <View style={styles.modalRow}>
               <Feather name="map-pin" size={16} color={colors.muted} />
-              <Text
-                style={[
-                  styles.modalText,
-                  selected && !activeIds.has(selected.id) && styles.modalTextMuted,
-                ]}>
-                {formatAddress(selected)}
-              </Text>
-            </View>
-            {!!formatAddressParts(selected) && (
-              <View style={styles.modalRow}>
-                <Feather name="map" size={16} color={colors.muted} />
+              <View style={{flex: 1}}>
+                <Text style={styles.modalLabel}>Address</Text>
                 <Text
                   style={[
-                    styles.modalText,
+                    styles.modalValue,
                     selected && !activeIds.has(selected.id) && styles.modalTextMuted,
                   ]}>
-                  {formatAddressParts(selected)}
+                  {formatAddress(selected)}
                 </Text>
               </View>
-            )}
-            <Pressable style={styles.modalBtn} onPress={() => setSelected(null)}>
+            </View>
+            <Pressable style={styles.modalBtn} onPress={() => setSelectedId(null)}>
               <Text style={styles.modalBtnText}>Close</Text>
             </Pressable>
           </View>
+            );
+          })()}
         </Pressable>
       </Modal>
     </Screen>
@@ -262,6 +271,8 @@ const styles = StyleSheet.create({
   modalText: {color: colors.muted, marginTop: 6},
   modalTextMuted: {color: '#94a3b8'},
   modalRow: {flexDirection: 'row', alignItems: 'center', marginTop: 8},
+  modalLabel: {color: colors.muted, fontSize: 12, marginLeft: 8},
+  modalValue: {color: colors.text, marginLeft: 8, marginTop: 2, lineHeight: 18},
   modalBtn: {
     marginTop: 12,
     backgroundColor: colors.primary,

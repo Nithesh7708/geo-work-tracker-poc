@@ -3,6 +3,7 @@ import firestore from '@react-native-firebase/firestore';
 
 import {activityLogsCol, userDoc} from './firestoreRefs';
 import type {UserProfile} from '../types/models';
+import {clearFcmTokens} from '../services/fcm';
 
 export async function signInEmailPassword(email: string, password: string) {
   const credential = await auth().signInWithEmailAndPassword(email, password);
@@ -20,6 +21,7 @@ export async function signInEmailPassword(email: string, password: string) {
 export async function signOut() {
   const current = auth().currentUser;
   if (current) {
+    await clearFcmTokens(current.uid);
     await activityLogsCol().add({
       uid: current.uid,
       userName: current.displayName ?? '',
@@ -37,4 +39,3 @@ export async function getUserProfile(uid: string): Promise<UserProfile | null> {
   const data = snap.data() as Omit<UserProfile, 'uid'>;
   return {uid, ...data};
 }
-
