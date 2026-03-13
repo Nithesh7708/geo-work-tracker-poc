@@ -1,5 +1,5 @@
-import React, {useMemo, useState} from 'react';
-import {KeyboardAvoidingView, Platform, StyleSheet, Text, View} from 'react-native';
+import React, {useEffect, useMemo, useRef, useState} from 'react';
+import {Animated, Easing, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View} from 'react-native';
 import Feather from 'react-native-vector-icons/Feather';
 
 import {Body, Button, Field, Screen, Title} from '../ui/components';
@@ -14,6 +14,17 @@ export function LoginScreen() {
   const [emailError, setEmailError] = useState<string | undefined>();
   const [passwordError, setPasswordError] = useState<string | undefined>();
   const [formError, setFormError] = useState<string | undefined>();
+
+  const logoPulse = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    Animated.loop(
+      Animated.sequence([
+        Animated.timing(logoPulse, {toValue: 1.1, duration: 2000, easing: Easing.inOut(Easing.sin), useNativeDriver: true}),
+        Animated.timing(logoPulse, {toValue: 1, duration: 2000, easing: Easing.inOut(Easing.sin), useNativeDriver: true}),
+      ])
+    ).start();
+  }, []);
 
   const demo = useMemo(
     () => ({
@@ -77,67 +88,82 @@ export function LoginScreen() {
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={{flex: 1}}>
-        <View style={styles.header}>
-          <View style={styles.brand}>
-            <View style={styles.brandIcon}>
-              <Feather name="clock" size={20} color={colors.primary} />
-            </View>
-            <Text style={styles.brandText}>Timer Tracker</Text>
+        <View style={styles.container}>
+          <View style={styles.header}>
+            <Animated.View style={[styles.logoContainer, {transform: [{scale: logoPulse}]}]}>
+              <View style={styles.logoInner}>
+                <Feather name="clock" size={28} color={colors.primary} />
+              </View>
+            </Animated.View>
+            <Title>Geo Work Tracker</Title>
+            <Body>Modern workforce management & live tracking</Body>
           </View>
-          <Title>Welcome back</Title>
-          <Body>Sign in to continue.</Body>
-        </View>
 
-        <View style={styles.card}>
-          {!!formError && <Text style={styles.formError}>{formError}</Text>}
+          <View style={styles.formContainer}>
+            {!!formError && (
+              <View style={styles.errorBanner}>
+                <Feather name="alert-circle" size={14} color="#fca5a5" />
+                <Text style={styles.formError}>{formError}</Text>
+              </View>
+            )}
 
-          <Field
-            label="Email"
-            value={email}
-            onChangeText={setEmail}
-            error={emailError}
-            keyboardType="email-address"
-            autoComplete="email"
-            textContentType="emailAddress"
-          />
-          <Field
-            label="Password"
-            value={password}
-            onChangeText={setPassword}
-            error={passwordError}
-            secureTextEntry
-            autoComplete="password"
-            textContentType="password"
-          />
+            <Field
+              label="Email Address"
+              value={email}
+              onChangeText={setEmail}
+              error={emailError}
+              keyboardType="email-address"
+              autoComplete="email"
+              textContentType="emailAddress"
+            />
+            <View style={{height: 8}} />
+            <Field
+              label="Secure Password"
+              value={password}
+              onChangeText={setPassword}
+              error={passwordError}
+              secureTextEntry
+              autoComplete="password"
+              textContentType="password"
+            />
 
-          <Button title={busy ? 'Signing in…' : 'Login'} disabled={busy} onPress={onLogin} />
+            <Button 
+              title={busy ? 'Signing in...' : 'Sign In'} 
+              disabled={busy} 
+              onPress={onLogin}
+              style={styles.loginBtn}
+            />
+          </View>
 
-          <View style={styles.demo}>
-            <Text style={styles.demoTitle}>Demo credentials</Text>
-            <Body>Tap to autofill (create these users in Firebase first).</Body>
-            <View style={styles.demoButtons}>
-              <Button
-                title="Use Admin Demo"
-                variant="secondary"
-                left={<Feather name="shield" size={18} color="#fff" />}
+          <View style={styles.demoSection}>
+            <View style={styles.demoHeader}>
+              <View style={styles.demoLine} />
+              <Text style={styles.demoTitle}>QUICK ACCESS DEMO</Text>
+              <View style={styles.demoLine} />
+            </View>
+            
+            <View style={styles.demoGrid}>
+              <Pressable
                 onPress={() => {
                   resetErrors();
                   setEmail(demo.admin.email);
                   setPassword(demo.admin.password);
                 }}
-                style={{flex: 1}}
-              />
-              <Button
-                title="Use User Demo"
-                variant="secondary"
-                left={<Feather name="user" size={18} color="#fff" />}
+                style={styles.demoPill}>
+                <Feather name="shield" size={14} color={colors.primary} />
+                <Text style={styles.demoPillText}>Admin Portal</Text>
+              </Pressable>
+              
+              <Pressable
                 onPress={() => {
                   resetErrors();
                   setEmail(demo.user.email);
                   setPassword(demo.user.password);
                 }}
-                style={{flex: 1}}
-              />
+                style={styles.demoPill}>
+                <Feather name="user" size={14} color={colors.primary} />
+                <Text style={styles.demoPillText}>User Portal</Text>
+              </Pressable>
             </View>
           </View>
         </View>
@@ -147,50 +173,100 @@ export function LoginScreen() {
 }
 
 const styles = StyleSheet.create({
+  container: {flex: 1, justifyContent: 'flex-start', paddingTop: 20},
   header: {
-    paddingTop: 12,
+    alignItems: 'center',
+    marginBottom: 24,
   },
-  brand: {flexDirection: 'row', alignItems: 'center', marginBottom: 10},
-  brandIcon: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
-    backgroundColor: 'rgba(96,165,250,0.12)',
+  logoContainer: {
+    width: 60,
+    height: 60,
+    borderRadius: 20,
+    backgroundColor: 'rgba(96,165,250,0.1)',
+    borderWidth: 1,
+    borderColor: 'rgba(96,165,250,0.2)',
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 10,
+    marginBottom: 12,
+  },
+  logoInner: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: 'rgba(15,23,42,0.5)',
+    alignItems: 'center',
+    justifyContent: 'center',
     borderWidth: 1,
     borderColor: colors.border,
   },
-  brandText: {color: colors.text, fontWeight: '900', fontSize: 16, letterSpacing: 0.2},
-  card: {
-    marginTop: 18,
-    borderRadius: 16,
+  formContainer: {
+    backgroundColor: colors.card,
+    borderRadius: 20,
+    padding: 20,
     borderWidth: 1,
     borderColor: colors.border,
-    backgroundColor: colors.card,
-    padding: 16,
+  },
+  errorBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(239,68,68,0.1)',
+    padding: 10,
+    borderRadius: 10,
+    marginBottom: 12,
+    gap: 8,
   },
   formError: {
     color: '#fca5a5',
-    fontSize: 13,
-    marginBottom: 6,
+    fontSize: 12,
+    fontWeight: '600',
   },
-  demo: {
-    marginTop: 18,
-    paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
+  loginBtn: {
+    marginTop: 20,
+    height: 50,
+    borderRadius: 12,
+    backgroundColor: colors.primary,
+  },
+  demoSection: {
+    marginTop: 24,
+  },
+  demoHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginBottom: 14,
+  },
+  demoLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: colors.border,
+    opacity: 0.4,
   },
   demoTitle: {
-    color: colors.text,
-    fontSize: 14,
-    fontWeight: '700',
-    marginBottom: 6,
+    color: colors.muted,
+    fontSize: 9,
+    fontWeight: '800',
+    letterSpacing: 1.2,
   },
-  demoButtons: {
+  demoGrid: {
     flexDirection: 'row',
     gap: 10,
-    marginTop: 10,
+  },
+  demoPill: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: 'rgba(31,42,68,0.2)',
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingVertical: 10,
+    borderRadius: 10,
+  },
+  demoPillText: {
+    color: colors.text,
+    fontSize: 11,
+    fontWeight: '700',
   },
 });
+
